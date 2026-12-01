@@ -1,0 +1,92 @@
+# Arquitectura
+
+## El problema
+Hoy, en la carnicería:
+1. **Bodega** anota en un cuaderno cada descarga de carne de los cuartos fríos al mostrador.
+2. **Caja** cobra y guarda el dinero.
+3. Al final del día se pasa el cuaderno y se suma a mano para sacar costo, venta y ganancia.
+
+La app reemplaza los cuadernos: cada persona anota en su teléfono (aunque no haya internet) y
+el cierre del día se calcula solo.
+
+## Capas (MVVM)
+
+```
+View (src/ui)            pantallas y componentes, sin I/O
+   │  usa
+ViewModel (src/viewmodels) hooks: estado de pantalla + acciones
+   │  llama
+Model
+ ├─ domain/   cálculos puros (cierre, existencias, dinero)      ← 100% probado
+ ├─ data/
+ │   ├─ secure/       Keychain / KeyStore
+ │   ├─ db/           SQLite + SQLCipher + migraciones
+ │   ├─ repositories/ lecturas/escrituras + outbox en la misma transacción
+ │   ├─ remote/       apiClient (nunca lanza), authApi, syncApi
+ │   └─ sync/         SyncEngine (puro, probado) + SyncManager (ciclo de vida)
+ └─ hardware/  biometría, cámara
+```
+
+## Grafo de navegación
+
+```mermaid
+flowchart TD
+  Start((App)) --> S{Sesión}
+  S -- cargando --> Splash
+  S -- sin sesión --> Login
+  S -- con sesión --> Tabs
+  Login -- usuario+PIN / solo este teléfono --> Tabs
+  Tabs --> Inicio
+  Tabs --> Bodega --> MovementForm & MovementDetail
+  Tabs --> Ventas --> SaleForm
+  Tabs --> Cierre{{"Cierre (biometría)"}}
+  Tabs --> Productos --> ProductForm
+```
+
+Pestañas por rol: **dueño** ve todas · **bodega**: Inicio + Bodega · **caja**: Inicio + Ventas.
+
+## Máquina de estados de pantalla
+
+```mermaid
+stateDiagram-v2
+  [*] --> Loading
+  Loading --> Success: base local OK
+  Loading --> Error: falla la base local
+  Success --> Offline: se pierde la red
+  Offline --> Success: vuelve la red
+  Error --> Loading: Reintentar
+```
+`Offline` conserva los datos (vienen de la base local) y muestra cuántos cambios faltan por subir.
+
+Formularios: `editing → saving → saved | error`. Sincronización: `idle ⇄ syncing → offline | error | unauthorized`.
+
+## Sincronización offline-first
+1. Cada escritura guarda la entidad **y** un registro en `sync_outbox` en una sola transacción.
+2. `SyncManager` sincroniza cuando: vuelve la red, la app vuelve a primer plano, hay datos nuevos
+   (con retraso de 1.5 s) o cada 60 s en primer plano.
+3. `SyncEngine` sube el outbox por lotes; solo borra lo que el servidor aceptó. Luego baja los
+   cambios de los otros teléfonos desde el último `cursor`.
+4. Conflictos: ventas y movimientos son **inmutables** (ids UUID → sin conflictos); productos y
+   cierres usan *last-writer-wins* por `updatedAt`/`closedAt`.
+
+## Ciclo de vida y memoria
+| Evento | Qué pasa |
+|---|---|
+| Rotación | Android no recrea la Activity (`configChanges` incluye `orientation|screenSize`); el estado de React se conserva. |
+| Segundo plano | Se detiene el timer de sync; se bloquean costos/ganancias. |
+| Volver a primer plano | Sincroniza de inmediato. |
+| Salir de una pantalla | `useEffect` cleanup: se cancelan suscripciones; respuestas tardías se descartan. |
+| Cerrar sesión | `SyncProvider` se desmonta → `SyncManager.dispose()` (abort, timers, listeners). |
+| Corte de red a mitad de sync | `AbortController` cancela; el outbox queda intacto. |
+
+## Guion de la demo "Offline Drop" (10%)
+1. Iniciar el servidor (`server/`) y entrar con el usuario `dueno` en el emulador.
+2. Mostrar Inicio: sincronización **● Al día**.
+3. **Cortar la red** (modo avión en el emulador o `adb shell svc wifi disable && adb shell svc data disable`).
+4. Aparece el aviso amarillo "Sin conexión…". Registrar una salida de bodega con foto y dos ventas.
+   El contador muestra "3 pendientes". Rotar la pantalla en medio del formulario: no se pierde nada.
+5. Mandar la app a segundo plano y volver: el cierre pide huella otra vez.
+6. Abrir **Cierre**: la venta, el costo y la ganancia ya están calculados con los datos locales.
+7. **Restaurar la red**: en segundos pasa a "Sincronizando…" → "Al día", 0 pendientes.
+8. En la pizarra: explicar outbox + transacción + cursor (secciones anteriores), y mostrar
+   `src/__tests__/syncEngine.test.ts` (prueba "corte de red a mitad").

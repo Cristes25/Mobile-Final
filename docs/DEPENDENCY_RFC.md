@@ -1,0 +1,61 @@
+# Dependency RFCs
+
+Cada dependencia de ejecución tiene su `[DEPENDENCY RFC]`. Las del template de Expo
+(`expo`, `react`, `react-native`, `expo-status-bar`) se asumen como base.
+
+---
+
+## [DEPENDENCY RFC] expo-sqlite (+ SQLCipher)
+- **Propósito:** base local offline-first (productos, movimientos, ventas, cierres, outbox).
+- **Permisos del SO:** ninguno. El archivo vive en el sandbox privado de la app.
+- **Seguridad:** se activa `useSQLCipher: true` (AES-256). La llave (256 bits, CSPRNG) se guarda
+  en Keychain/KeyStore. Consultas siempre con parámetros enlazados (sin SQL injection).
+- **Riesgo:** SQLCipher requiere build nativo; no corre en Expo Go. Aceptado.
+- **Alternativas:** WatermelonDB, op-sqlite (más complejas de configurar), AsyncStorage (sin cifrado → rechazado).
+
+## [DEPENDENCY RFC] expo-secure-store
+- **Propósito:** token de sesión, perfil y llave de la base de datos.
+- **Permisos:** `USE_BIOMETRIC` solo si se usa `requireAuthentication` (no se usa). iOS: Face ID description.
+- **Seguridad:** iOS Keychain / Android KeyStore. `WHEN_UNLOCKED_THIS_DEVICE_ONLY`: no se migra a
+  otro dispositivo ni a respaldos. El plugin agrega reglas de exclusión de backup.
+- **Alternativas:** react-native-keychain (equivalente, fuera del ecosistema Expo).
+
+## [DEPENDENCY RFC] expo-local-authentication
+- **Propósito:** huella / Face ID / PIN del teléfono para ver costos y ganancias y cerrar el día.
+- **Permisos:** Android `USE_BIOMETRIC`, `USE_FINGERPRINT`; iOS `NSFaceIDUsageDescription`.
+- **Seguridad:** la app nunca recibe datos biométricos, solo éxito/fracaso del SO.
+  `disableDeviceFallback: false` para teléfonos sin biometría (usa PIN del equipo).
+
+## [DEPENDENCY RFC] expo-image-picker
+- **Propósito:** foto de la hoja del cuaderno / factura como respaldo de cada movimiento.
+- **Permisos:** solo cámara. `photosPermission: false` y `microphonePermission: false`; además
+  `RECORD_AUDIO` y almacenamiento externo están en `blockedPermissions`.
+- **Seguridad:** `exif: false` (sin GPS ni metadatos). La imagen se guarda en base64 dentro de la base
+  cifrada; no se sube al servidor.
+- **Alternativas:** expo-camera (UI propia, más código y mismo permiso).
+
+## [DEPENDENCY RFC] expo-crypto
+- **Propósito:** UUID v4 y bytes aleatorios para la llave de SQLCipher.
+- **Permisos:** ninguno. Usa el CSPRNG del SO.
+
+## [DEPENDENCY RFC] @react-native-community/netinfo
+- **Propósito:** detectar corte/retorno de red para el estado `offline` y disparar la sincronización.
+- **Permisos:** `ACCESS_NETWORK_STATE` (normal, sin diálogo). No accede a SSID ni ubicación
+  (no se usa `shouldFetchWiFiSSID`).
+
+## [DEPENDENCY RFC] @react-navigation/native, native-stack, bottom-tabs (+ react-native-screens, react-native-safe-area-context)
+- **Propósito:** grafo de navegación por rol.
+- **Permisos:** ninguno.
+- **Seguridad:** se usa en vez de Expo Router a propósito: Expo Router hace que **cada ruta sea un
+  deep link** y exige un `scheme`. Aquí no se configura `linking` → no hay deep links que un
+  atacante pueda invocar con un intent o URL.
+
+## [DEPENDENCY RFC] expo-build-properties
+- **Propósito:** activar R8/ProGuard (`enableMinifyInReleaseBuilds`) y reducir recursos en release.
+- **Permisos:** ninguno (solo build).
+
+## Dependencias de desarrollo
+`jest`, `jest-expo`, `@types/jest`, `typescript`: no se incluyen en el binario.
+
+## Servidor (`server/`)
+**Cero dependencias**: solo módulos nativos de Node (`node:http`, `node:crypto`, `node:fs`, `node:test`).

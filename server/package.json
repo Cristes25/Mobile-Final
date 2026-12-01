@@ -1,0 +1,15 @@
+{
+  "name": "carniceria-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor proxy de sincronización para Carnicería Control. Sin dependencias externas.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "create-user": "node scripts/create-user.js",
+    "test": "node --test test/*.test.js"
+  }
+}
