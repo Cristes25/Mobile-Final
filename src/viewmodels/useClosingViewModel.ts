@@ -5,9 +5,9 @@ import { businessDateOf, parseCordobasToCents, shiftDate } from '../domain/money
 import type { DailyClosing } from '../domain/types';
 import * as repo from '../data/repositories/localRepository';
 import { useOwnerLock } from './OwnerLockProvider';
-import type { SubmitState } from './screenState';
 import { useSignedInSession } from './SessionProvider';
 import { useLocalQuery } from './useLocalQuery';
+import { useSubmitState } from './useSubmitState';
 
 /**
  * Cierre del día: reemplaza la suma a mano del cuaderno.
@@ -20,7 +20,7 @@ export function useClosingViewModel() {
   const [date, setDate] = useState(today);
   const [cashCounted, setCashCounted] = useState('');
   const [notes, setNotes] = useState('');
-  const [submit, setSubmit] = useState<SubmitState>({ status: 'editing' });
+  const [submit, setSubmit] = useSubmitState();
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const alive = useRef(true);
   useEffect(() => {

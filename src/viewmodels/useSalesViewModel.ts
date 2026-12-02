@@ -4,9 +4,9 @@ import { amountCents, businessDateOf, parseCordobasToCents, parsePounds } from '
 import type { PaymentMethod, Product, Sale } from '../domain/types';
 import * as repo from '../data/repositories/localRepository';
 import { newId } from './ids';
-import type { SubmitState } from './screenState';
 import { useSignedInSession } from './SessionProvider';
 import { useLocalQuery } from './useLocalQuery';
+import { useSubmitState } from './useSubmitState';
 
 export function useSalesViewModel() {
   const today = businessDateOf();
@@ -33,7 +33,7 @@ export function useSaleFormViewModel() {
   const [pounds, setPounds] = useState('');
   const [price, setPrice] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
-  const [submit, setSubmit] = useState<SubmitState>({ status: 'editing' });
+  const [submit, setSubmit] = useSubmitState();
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;

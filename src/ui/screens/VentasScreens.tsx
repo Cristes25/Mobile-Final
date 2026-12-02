@@ -1,12 +1,14 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Text } from 'react-native';
 
 import { formatCordobas, formatPounds } from '../../domain/money';
 import type { PaymentMethod } from '../../domain/types';
 import type { VentasStackParams } from '../../navigation/types';
 import { useSaleFormViewModel, useSalesViewModel } from '../../viewmodels/useSalesViewModel';
-import { Banner, Button, Card, Chips, EmptyView, Field, Label, Muted, Row, Screen, StatRow, Title } from '../components';
+import { AppText, Banner, Button, Card, Chips, EmptyView, Field, Label, ListRow, Row, Screen } from '../components';
 import { StateView } from '../components/StateView';
+import { spacing } from '../theme';
+
+const METHOD_LABEL: Record<PaymentMethod, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', credito: 'Crédito' };
 
 const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'efectivo', label: 'Efectivo' },
@@ -20,31 +22,30 @@ export function SalesScreen({ navigation }: ListProps) {
   const vm = useSalesViewModel();
   return (
     <Screen>
-      <Title>Ventas</Title>
-      <Muted>{vm.today}</Muted>
-      <Button title="+ Nueva venta" onPress={() => navigation.navigate('SaleForm')} />
+      <AppText variant="subhead">{vm.today}</AppText>
+      <Button title="Nueva venta" icon="add" onPress={() => navigation.navigate('SaleForm')} />
       <StateView state={vm.state} onRetry={vm.reload}>
         {(d) => (
           <>
-            <Card>
-              <StatRow label="Total vendido hoy" value={formatCordobas(d.totalCents)} strong />
-              <StatRow label="En efectivo" value={formatCordobas(d.cashCents)} />
-              <StatRow label="Libras vendidas" value={formatPounds(d.soldLb)} />
+            <Card style={{ gap: spacing.xs }}>
+              <Label>Total vendido hoy</Label>
+              <AppText variant="amountHero" selectable>
+                {formatCordobas(d.totalCents)}
+              </AppText>
+              <AppText variant="subhead">
+                En efectivo {formatCordobas(d.cashCents)} · {formatPounds(d.soldLb)}
+              </AppText>
             </Card>
             {d.sales.length === 0 ? (
-              <EmptyView title="Sin ventas hoy" message="Cada venta que anotes aquí se suma sola al cierre del día." />
+              <EmptyView icon="sale" title="Sin ventas hoy" message="Cada venta que anotes aquí se suma sola al cierre del día." />
             ) : (
               d.sales.map((s) => (
-                <Card key={s.id}>
-                  <Row>
-                    <Text style={{ flex: 1, fontSize: 16, fontWeight: '600' }}>{s.productName}</Text>
-                    <Text style={{ fontSize: 16, fontWeight: '800' }}>{formatCordobas(s.totalCents)}</Text>
-                  </Row>
-                  <Muted>
-                    {formatPounds(s.pounds)} × {formatCordobas(s.unitPriceCents)} · {s.paymentMethod} ·{' '}
+                <ListRow key={s.id} title={s.productName} value={formatCordobas(s.totalCents)}>
+                  <AppText variant="footnote">
+                    {formatPounds(s.pounds)} × {formatCordobas(s.unitPriceCents)} · {METHOD_LABEL[s.paymentMethod]} ·{' '}
                     {new Date(s.createdAt).toLocaleTimeString()} · {s.recordedBy}
-                  </Muted>
-                </Card>
+                  </AppText>
+                </ListRow>
               ))
             )}
           </>
@@ -60,7 +61,6 @@ export function SaleFormScreen({ navigation }: FormProps) {
   const vm = useSaleFormViewModel();
   return (
     <Screen>
-      <Title>Nueva venta</Title>
       <StateView state={vm.productsState}>
         {() =>
           vm.products.length === 0 ? (
@@ -95,8 +95,11 @@ export function SaleFormScreen({ navigation }: FormProps) {
               <Label>Forma de pago</Label>
               <Chips options={METHODS} value={vm.fields.method} onChange={vm.set.setMethod} />
 
-              <Card>
-                <StatRow label="Total a cobrar" value={vm.totalCents === null ? '—' : formatCordobas(vm.totalCents)} strong />
+              <Card style={{ gap: spacing.xs }}>
+                <Label>Total a cobrar</Label>
+                <AppText variant="amountHero" selectable>
+                  {vm.totalCents === null ? '—' : formatCordobas(vm.totalCents)}
+                </AppText>
               </Card>
 
               {vm.submit.status === 'error' ? <Banner tone="danger">{vm.submit.message}</Banner> : null}
@@ -104,6 +107,7 @@ export function SaleFormScreen({ navigation }: FormProps) {
               <Row>
                 <Button
                   title="Guardar y otra"
+                  icon="add"
                   variant="secondary"
                   loading={vm.submit.status === 'saving'}
                   onPress={async () => {
@@ -112,6 +116,7 @@ export function SaleFormScreen({ navigation }: FormProps) {
                 />
                 <Button
                   title="Guardar"
+                  icon="success"
                   loading={vm.submit.status === 'saving'}
                   onPress={async () => {
                     if (await vm.save()) navigation.goBack();

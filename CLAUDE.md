@@ -14,6 +14,17 @@ Estas reglas son obligatorias para cualquier código generado por IA en este pro
 - **Model** (`src/domain/**` puro, `src/data/**` I/O, `src/hardware/**` APIs del sistema).
 - Nunca poner lógica de red dentro de una vista.
 
+## 1b. DISEÑO — un solo sistema (`src/ui/theme/` + `src/ui/components/`)
+- Colores, espaciados, tipografía, radios, sombras y tiempos SOLO desde `src/ui/theme/`
+  (`colors`, `spacing`, `type`, `radius`, `shadows`, `motion`). En pantallas PROHIBIDO: hex,
+  `fontSize`, `fontWeight`, `borderRadius` numérico, `<Text>` crudo (usar `<AppText variant>`).
+- Íconos con `<Icon name>` (registro `src/ui/icons.ts`: SF Symbols / Material). Nada de emojis en la UI.
+- Títulos de pantalla en el header nativo (`headerLargeTitleEnabled` en raíces de pestaña), no dentro de la pantalla.
+- Filas de lista con `ListRow`; tarjetas tocables con `Card onPress` (feedback de presión incluido).
+- Animación: solo transform/opacity, ≤ 200 ms, sin animar cambios de pestaña. Vibración: solo de
+  resultado, desde el ViewModel (`useSubmitState` → `src/hardware/haptics.ts`), nunca desde una vista.
+- Auditoría: `grep -rn "fontSize:\|fontWeight:" src/ui/screens src/ui/components` debe salir vacío.
+
 ## 2. RESILIENCE — try/catch + respaldo local
 - Toda llamada de red pasa por `src/data/remote/apiClient.ts`, que **nunca lanza**:
   devuelve `ApiResult` (`ok | offline | timeout | unauthorized | ...`).

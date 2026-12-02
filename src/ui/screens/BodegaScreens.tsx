@@ -1,12 +1,29 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Image, Pressable, Text, View } from 'react-native';
+import { useLayoutEffect } from 'react';
+import { Image, View } from 'react-native';
 
 import { formatCordobas, formatPounds } from '../../domain/money';
 import type { BodegaStackParams } from '../../navigation/types';
 import { COLD_ROOMS, useMovementDetailViewModel, useMovementFormViewModel, useMovementsViewModel } from '../../viewmodels/useMovementsViewModel';
-import { Banner, Button, Card, Chips, EmptyView, Field, Label, Muted, Row, Screen, StatRow, Title } from '../components';
+import {
+  AppText,
+  Banner,
+  Button,
+  Card,
+  Chips,
+  EmptyView,
+  Field,
+  Icon,
+  Label,
+  ListRow,
+  Muted,
+  Row,
+  Screen,
+  StatRow,
+  StatusText,
+} from '../components';
 import { StateView } from '../components/StateView';
-import { colors, spacing } from '../theme';
+import { colors, radius, spacing } from '../theme';
 
 type ListProps = NativeStackScreenProps<BodegaStackParams, 'Movements'>;
 
@@ -14,18 +31,14 @@ export function MovementsScreen({ navigation }: ListProps) {
   const vm = useMovementsViewModel();
   return (
     <Screen>
-      <Title>Cuaderno de bodega</Title>
-      <Muted>{vm.today}</Muted>
-      <Row>
-        <Button title="+ Salida a mostrador" onPress={() => navigation.navigate('MovementForm', { kind: 'salida' })} />
-      </Row>
-      <Row>
-        <Button
-          title="+ Entrada al cuarto frío"
-          variant="secondary"
-          onPress={() => navigation.navigate('MovementForm', { kind: 'entrada' })}
-        />
-      </Row>
+      <AppText variant="subhead">Cuaderno de bodega · {vm.today}</AppText>
+      <Button title="Salida a mostrador" icon="add" onPress={() => navigation.navigate('MovementForm', { kind: 'salida' })} />
+      <Button
+        title="Entrada al cuarto frío"
+        icon="add"
+        variant="secondary"
+        onPress={() => navigation.navigate('MovementForm', { kind: 'entrada' })}
+      />
       <StateView state={vm.state} onRetry={vm.reload}>
         {(d) => (
           <>
@@ -34,50 +47,50 @@ export function MovementsScreen({ navigation }: ListProps) {
               <StatRow label="Recibido hoy (entradas)" value={formatPounds(d.receivedLb)} />
             </Card>
             {d.movements.length === 0 ? (
-              <EmptyView title="Sin movimientos hoy" message="Anota aquí cada descarga del cuarto frío, igual que en el cuaderno." />
+              <EmptyView
+                icon="coldRoom"
+                title="Sin movimientos hoy"
+                message="Anota aquí cada descarga del cuarto frío, igual que en el cuaderno."
+              />
             ) : (
               d.movements.map((m) => (
-                <Pressable
+                <ListRow
                   key={m.id}
-                  accessibilityRole="button"
+                  title={m.productName}
+                  value={formatPounds(m.pounds)}
+                  leading={
+                    <Icon
+                      name={m.kind === 'salida' ? 'coldRoom' : 'receive'}
+                      color={m.kind === 'salida' ? colors.primary : colors.success}
+                      size={18}
+                    />
+                  }
                   onPress={() => navigation.navigate('MovementDetail', { id: m.id })}
+                  accessibilityHint="Ver detalle y foto"
                 >
-                  <Card>
-                    <Row>
-                      <Text
-                        style={{
-                          fontWeight: '800',
-                          color: m.kind === 'salida' ? colors.primary : colors.success,
-                          width: 70,
-                        }}
-                      >
-                        {m.kind === 'salida' ? 'SALIDA' : 'ENTRADA'}
-                      </Text>
-                      <Text style={{ flex: 1, fontSize: 16, fontWeight: '600' }}>{m.productName}</Text>
-                      <Text style={{ fontSize: 16, fontWeight: '800' }}>{formatPounds(m.pounds)}</Text>
-                    </Row>
-                    <Muted>
-                      {m.coldRoom} · {new Date(m.createdAt).toLocaleTimeString()} · {m.recordedBy}
-                      {m.note ? ` · ${m.note}` : ''}
-                    </Muted>
-                    {m.kind === 'salida' ? (
-                      m.reception ? (
-                        <Text
-                          style={{
-                            fontWeight: '600',
-                            color: m.reception.receivedLb === m.pounds ? colors.success : colors.warning,
-                          }}
-                        >
-                          {m.reception.receivedLb === m.pounds
-                            ? `✓ Caja recibió completo (${m.reception.recordedBy})`
-                            : `⚠ Caja recibió ${formatPounds(m.reception.receivedLb)} (${m.reception.recordedBy})`}
-                        </Text>
+                  <AppText variant="footnote">
+                    {m.kind === 'salida' ? 'Salida' : 'Entrada'} · {m.coldRoom} · {new Date(m.createdAt).toLocaleTimeString()} ·{' '}
+                    {m.recordedBy}
+                    {m.note ? ` · ${m.note}` : ''}
+                  </AppText>
+                  {m.kind === 'salida' ? (
+                    m.reception ? (
+                      m.reception.receivedLb === m.pounds ? (
+                        <StatusText tone="success" icon="success">
+                          Caja recibió completo ({m.reception.recordedBy})
+                        </StatusText>
                       ) : (
-                        <Text style={{ color: colors.muted, fontWeight: '600' }}>⏳ Pendiente de confirmar en caja</Text>
+                        <StatusText tone="warning" icon="warning">
+                          Caja recibió {formatPounds(m.reception.receivedLb)} ({m.reception.recordedBy})
+                        </StatusText>
                       )
-                    ) : null}
-                  </Card>
-                </Pressable>
+                    ) : (
+                      <StatusText tone="muted" icon="pending">
+                        Pendiente de confirmar en caja
+                      </StatusText>
+                    )
+                  ) : null}
+                </ListRow>
               ))
             )}
           </>
@@ -95,12 +108,11 @@ export function MovementFormScreen({ route, navigation }: FormProps) {
 
   return (
     <Screen>
-      <Title>{isSalida ? 'Salida del cuarto frío' : 'Entrada al cuarto frío'}</Title>
-      <Muted>
+      <AppText variant="subhead">
         {isSalida
-          ? 'Carne que sale del cuarto frío hacia el mostrador.'
-          : 'Carne que llega del proveedor o matadero y se guarda en el cuarto frío.'}
-      </Muted>
+          ? 'Carne que sale del cuarto frío hacia el mostrador. Caja confirmará lo que reciba.'
+          : 'Carne que llega del matadero y se guarda en el cuarto frío.'}
+      </AppText>
 
       <StateView state={vm.productsState}>
         {() =>
@@ -118,6 +130,7 @@ export function MovementFormScreen({ route, navigation }: FormProps) {
                 onChange={vm.set.selectProduct}
               />
               {vm.errors.product ? <Muted>{vm.errors.product}</Muted> : null}
+
 
               <Label>Cuarto frío</Label>
               <Chips
@@ -164,17 +177,17 @@ export function MovementFormScreen({ route, navigation }: FormProps) {
                   <>
                     <Image
                       source={{ uri: `data:image/jpeg;base64,${vm.photo}` }}
-                      style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 8 }}
+                      style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: radius.md, borderCurve: 'continuous' }}
                       resizeMode="cover"
                       accessibilityLabel="Foto de respaldo"
                     />
                     <Row>
-                      <Button title="Repetir" variant="ghost" onPress={() => void vm.capturePhoto()} />
+                      <Button title="Repetir" icon="camera" variant="ghost" onPress={() => void vm.capturePhoto()} />
                       <Button title="Quitar" variant="ghost" onPress={vm.removePhoto} />
                     </Row>
                   </>
                 ) : (
-                  <Button title="📷 Tomar foto" variant="secondary" onPress={() => void vm.capturePhoto()} />
+                  <Button title="Tomar foto" icon="camera" variant="secondary" onPress={() => void vm.capturePhoto()} />
                 )}
                 {vm.photoMessage ? <Banner tone="warning">{vm.photoMessage}</Banner> : null}
               </Card>
@@ -182,6 +195,7 @@ export function MovementFormScreen({ route, navigation }: FormProps) {
               {vm.submit.status === 'error' ? <Banner tone="danger">{vm.submit.message}</Banner> : null}
               <Button
                 title="Guardar"
+                icon="success"
                 loading={vm.submit.status === 'saving'}
                 onPress={async () => {
                   if (await vm.save()) navigation.goBack();
@@ -197,19 +211,24 @@ export function MovementFormScreen({ route, navigation }: FormProps) {
 
 type DetailProps = NativeStackScreenProps<BodegaStackParams, 'MovementDetail'>;
 
-export function MovementDetailScreen({ route }: DetailProps) {
+export function MovementDetailScreen({ route, navigation }: DetailProps) {
   const { state, reload } = useMovementDetailViewModel(route.params.id);
+  const loaded = state.status === 'success' || state.status === 'offline' ? state.data : null;
+  // El título va en el header nativo, no dentro de la pantalla.
+  const headerTitle = loaded?.movement
+    ? `${loaded.movement.kind === 'salida' ? 'Salida' : 'Entrada'} · ${loaded.product?.name ?? '—'}`
+    : 'Detalle';
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: headerTitle });
+  }, [navigation, headerTitle]);
   return (
     <Screen>
       <StateView state={state} onRetry={reload}>
-        {({ movement, product }) =>
+        {({ movement }) =>
           !movement ? (
             <EmptyView title="No encontrado" message="Este movimiento ya no existe." />
           ) : (
             <>
-              <Title>
-                {movement.kind === 'salida' ? 'Salida' : 'Entrada'} · {product?.name ?? '—'}
-              </Title>
               <Card>
                 <StatRow label="Libras" value={formatPounds(movement.pounds)} strong />
                 <StatRow label="Cuarto frío" value={movement.coldRoom} />
@@ -222,7 +241,7 @@ export function MovementDetailScreen({ route }: DetailProps) {
                   <Label>Foto de respaldo</Label>
                   <Image
                     source={{ uri: `data:image/jpeg;base64,${movement.photoBase64}` }}
-                    style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 10 }}
+                    style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, borderCurve: 'continuous' }}
                     resizeMode="contain"
                     accessibilityLabel="Foto de respaldo"
                   />

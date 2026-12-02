@@ -4,9 +4,9 @@ import { receptionDifferenceLb } from '../domain/calculations';
 import { businessDateOf, parsePounds } from '../domain/money';
 import type { Reception } from '../domain/types';
 import * as repo from '../data/repositories/localRepository';
-import type { SubmitState } from './screenState';
 import { useSignedInSession } from './SessionProvider';
 import { useLocalQuery } from './useLocalQuery';
+import { useSubmitState } from './useSubmitState';
 
 /** Caja: salidas de bodega de hoy, pendientes y ya confirmadas. */
 export function useReceptionsViewModel() {
@@ -55,7 +55,7 @@ export function useReceptionFormViewModel(movementId: string) {
 
   const [received, setReceived] = useState<string | null>(null);
   const [note, setNote] = useState('');
-  const [submit, setSubmit] = useState<SubmitState>({ status: 'editing' });
+  const [submit, setSubmit] = useSubmitState();
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;

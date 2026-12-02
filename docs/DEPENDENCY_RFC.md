@@ -57,6 +57,33 @@ Cada dependencia de ejecución tiene su `[DEPENDENCY RFC]`. Las del template de 
 - **Propósito:** activar R8/ProGuard (`enableMinifyInReleaseBuilds`) y reducir recursos en release.
 - **Permisos:** ninguno (solo build).
 
+## [DEPENDENCY RFC] expo-symbols
+- **Propósito:** íconos nativos — SF Symbols en iOS y Material Symbols en Android — en lugar de
+  emojis (registro único en `src/ui/icons.ts`).
+- **Permisos:** ninguno. Solo dibuja; no hace red ni lee datos.
+- **Alternativas:** `@expo/vector-icons` (fuentes de íconos, se ven menos nativos; el skill
+  `expo-native-ui` recomienda expo-symbols).
+
+## [DEPENDENCY RFC] expo-haptics
+- **Propósito:** vibración de resultado (guardado / error), una por acción y siempre con un aviso
+  visual. Solo se llama desde ViewModels vía `src/hardware/haptics.ts`.
+- **Permisos:** Android `VIBRATE` (permiso normal, sin diálogo; ya lo declara Expo). iOS ninguno.
+- **Seguridad:** ninguna superficie: no recibe datos.
+
+## [DEPENDENCY RFC] @expo/ui
+- **Propósito:** controles nativos reales (SwiftUI en iOS, Jetpack Compose en Android): `Switch` y
+  `Picker` en el formulario de productos. Funciona en Expo Go.
+- **Permisos:** ninguno.
+- **Alternativas:** `Switch` de React Native (no es el control nativo completo); `@react-native-picker/picker`.
+
+## [DEPENDENCY RFC] react-native-reanimated + react-native-worklets
+- **Propósito:** micro-animaciones en el hilo de UI: escala al presionar (transición CSS de 120 ms)
+  y fundido de entrada de los avisos (200 ms). Respeta "reducir movimiento" del sistema.
+- **Permisos:** ninguno. `babel-preset-expo` configura el plugin de worklets solo.
+- **Seguridad:** ninguna superficie: no maneja datos.
+- **Alternativas:** `Animated` de React Native (no corre en el hilo de UI para todo; el skill
+  `expo-animation` lo descarta).
+
 ## Dependencias de desarrollo
 `jest`, `jest-expo`, `@types/jest`, `@types/node` (solo para las pruebas que usan WebCrypto de Node), `typescript`: no se incluyen en el binario.
 

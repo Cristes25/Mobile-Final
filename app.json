@@ -12,7 +12,8 @@
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false
-        }
+        },
+        "CADisableMinimumFrameDurationOnPhone": true
       }
     },
     "android": {

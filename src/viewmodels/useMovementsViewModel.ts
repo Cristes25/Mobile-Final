@@ -5,9 +5,9 @@ import { amountCents, businessDateOf, parseCordobasToCents, parsePounds } from '
 import type { Movement, MovementKind, Product } from '../domain/types';
 import * as repo from '../data/repositories/localRepository';
 import { takeEvidencePhoto } from '../hardware/camera';
-import type { SubmitState } from './screenState';
 import { useSignedInSession } from './SessionProvider';
 import { useLocalQuery } from './useLocalQuery';
+import { useSubmitState } from './useSubmitState';
 import { newId } from './ids';
 
 export const COLD_ROOMS = ['Cuarto frío 1', 'Cuarto frío 2'] as const;
@@ -62,7 +62,7 @@ export function useMovementFormViewModel(kind: MovementKind) {
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
-  const [submit, setSubmit] = useState<SubmitState>({ status: 'editing' });
+  const [submit, setSubmit] = useSubmitState();
   const [confirmNegative, setConfirmNegative] = useState(false);
   const alive = useRef(true);
 

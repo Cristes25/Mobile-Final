@@ -1,11 +1,11 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { formatCordobas, formatPounds } from '../../domain/money';
 import { useClosingViewModel } from '../../viewmodels/useClosingViewModel';
-import { Banner, Button, Card, Field, Label, Muted, Row, Screen, StatRow } from '../components';
+import { AppText, Banner, Button, Card, Divider, Field, Label, Muted, Row, Screen, StatRow } from '../components';
 import { LockedView } from '../components/LockedView';
 import { StateView } from '../components/StateView';
-import { colors, spacing } from '../theme';
+import { spacing, toneColors } from '../theme';
 
 export function ClosingScreen() {
   const vm = useClosingViewModel();
@@ -23,10 +23,13 @@ export function ClosingScreen() {
 
   return (
     <Screen>
+      <AppText variant="title" selectable style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+        {vm.date}
+        {vm.isToday ? ' · hoy' : ''}
+      </AppText>
       <Row>
-        <Button title="◀" variant="ghost" onPress={vm.previousDay} accessibilityHint="Día anterior" />
-        <Text style={{ fontSize: 20, fontWeight: '800', flexGrow: 3, textAlign: 'center' }}>{vm.date}</Text>
-        <Button title="▶" variant="ghost" onPress={vm.nextDay} disabled={vm.isToday} accessibilityHint="Día siguiente" />
+        <Button title="Día anterior" icon="chevronLeft" variant="ghost" onPress={vm.previousDay} />
+        <Button title="Siguiente" icon="chevronRight" variant="ghost" onPress={vm.nextDay} disabled={vm.isToday} />
       </Row>
 
       <StateView state={vm.state}>
@@ -48,16 +51,18 @@ export function ClosingScreen() {
               ) : null}
 
               <Card>
-                <Label>Resumen</Label>
-                <StatRow label="Venta" value={formatCordobas(s.salesCents)} strong />
+                <Label>Ganancia bruta</Label>
+                <AppText
+                  variant="amountHero"
+                  selectable
+                  style={{ color: s.profitCents >= 0 ? toneColors.success.fg : toneColors.danger.fg }}
+                >
+                  {formatCordobas(s.profitCents)}
+                </AppText>
+                <AppText variant="subhead">Margen {s.marginPct === null ? '—' : `${s.marginPct}%`}</AppText>
+                <Divider />
+                <StatRow label="Venta" value={formatCordobas(s.salesCents)} />
                 <StatRow label="Costo de lo vendido" value={formatCordobas(s.costOfSalesCents)} />
-                <StatRow
-                  label="Ganancia bruta"
-                  value={formatCordobas(s.profitCents)}
-                  strong
-                  tone={s.profitCents >= 0 ? 'success' : 'danger'}
-                />
-                <StatRow label="Margen" value={s.marginPct === null ? '—' : `${s.marginPct}%`} />
               </Card>
 
               <Card>
@@ -86,9 +91,10 @@ export function ClosingScreen() {
               <Card>
                 <Label>Por producto</Label>
                 {s.products.length === 0 ? <Muted>Sin movimientos ni ventas este día.</Muted> : null}
-                {s.products.map((p) => (
-                  <View key={p.productId} style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm }}>
-                    <Text style={{ fontWeight: '700', fontSize: 16 }}>{p.productName}</Text>
+                {s.products.map((p, i) => (
+                  <View key={p.productId} style={{ gap: spacing.xs }}>
+                    {i > 0 ? <Divider /> : null}
+                    <AppText variant="headline">{p.productName}</AppText>
                     <Muted>
                       Bodega {formatPounds(p.unloadedLb)} · caja recibió {formatPounds(p.receivedLb ?? 0)} · vendido{' '}
                       {formatPounds(p.soldLb)} · sobrante {formatPounds(p.differenceLb)}
@@ -122,6 +128,7 @@ export function ClosingScreen() {
                 {vm.submit.status === 'error' ? <Banner tone="danger">{vm.submit.message}</Banner> : null}
                 {vm.submit.status === 'saved' ? <Banner tone="success">{vm.submit.message}</Banner> : null}
                 <Button
+                  icon="closing"
                   title={closing ? 'Volver a cerrar el día' : 'Cerrar el día'}
                   onPress={() => void vm.closeDay()}
                   loading={vm.submit.status === 'saving'}

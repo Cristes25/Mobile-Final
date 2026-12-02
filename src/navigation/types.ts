@@ -23,6 +23,9 @@ export type PedidoStackParams = {
   ProductForm: { id: string | null };
 };
 
+export type InicioStackParams = { Dashboard: undefined };
+export type CierreStackParams = { Closing: undefined };
+
 export type TabParams = {
   Inicio: undefined;
   Bodega: undefined;

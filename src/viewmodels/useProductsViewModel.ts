@@ -4,8 +4,8 @@ import { parseCordobasToCents } from '../domain/money';
 import type { Product, Species } from '../domain/types';
 import * as repo from '../data/repositories/localRepository';
 import { newId } from './ids';
-import type { SubmitState } from './screenState';
 import { useLocalQuery } from './useLocalQuery';
+import { useSubmitState } from './useSubmitState';
 
 /** Cortes típicos para empezar rápido. Los precios los pone el dueño. */
 const STARTER_PRODUCTS: { name: string; species: Species }[] = [
@@ -59,7 +59,7 @@ export function useProductFormViewModel(productId: string | null) {
   const [cost, setCost] = useState('');
   const [price, setPrice] = useState('');
   const [active, setActive] = useState(true);
-  const [submit, setSubmit] = useState<SubmitState>({ status: 'editing' });
+  const [submit, setSubmit] = useSubmitState();
   const loadedFor = useRef<string | null>(null);
   const alive = useRef(true);
   useEffect(() => {
