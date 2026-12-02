@@ -16,26 +16,49 @@ Proyecto final COP3655 — offline-first, MVVM, SQLite cifrado, KeyStore/Keychai
 Funciona **sin internet**: todo se guarda cifrado en el teléfono y se sincroniza solo cuando vuelve la red.
 Puede usarse en un solo teléfono (sin servidor) o en varios (bodega, caja, dueño) con el servidor de `server/`.
 
-## Requisitos
-- Node 20+
-- Android Studio (emulador) o Xcode. **No sirve Expo Go**: SQLCipher necesita un build de desarrollo.
+## Dos formas de correrla
 
-## Correr
+| | **Opción 1: Expo Go** (rápida) | **Opción 2: build nativo** (entrega final) |
+|---|---|---|
+| Necesitas | Node 20+ y la app **Expo Go** en el teléfono | Node 20+ y Android Studio (o una Mac con Xcode) |
+| Cifrado | Capa 1: cada registro con AES-256-GCM | Capas 1 + 2: AES-256-GCM + SQLCipher (archivo completo) |
+| Comando | `npx expo start` | `npx expo run:android` |
+
+En las dos se ve en **Inicio → Protección de datos** qué capas están activas.
+
+### Opción 1: Expo Go (iPhone o Android)
+1. Instala **Expo Go** desde la App Store o Play Store.
+2. La PC y el teléfono deben estar en la **misma red Wi-Fi**.
+3. En la carpeta del proyecto:
+   ```bash
+   npm install
+   ```
+   ```bash
+   npx expo start
+   ```
+4. En iPhone, escanea el código QR con la **Cámara**; en Android, desde Expo Go.
+
+Si el teléfono no conecta (redes de universidad o con aislamiento de clientes), usa un túnel:
+```bash
+npx expo start --tunnel
+```
+
+### Opción 2: build nativo (Android)
+Con el emulador de Android Studio abierto:
 ```bash
 npm install
 ```
 ```bash
 npx expo run:android
 ```
+La primera vez tarda varios minutos. Mantén el proyecto fuera de OneDrive y en una ruta corta (por ejemplo `C:\dev\Mobile-Final`).
 
 ### Con servidor (varios teléfonos)
 1. En otra terminal, levantar la carpeta `server/` (ver `server/README.md`) y crear usuarios.
-2. Crear `.env.local` con la URL del servidor (no es secreta). En el emulador de Android,
-   la PC es `10.0.2.2`:
-   ```bash
-   echo "EXPO_PUBLIC_API_URL=http://10.0.2.2:8787" > .env.local
-   ```
-3. Volver a correr `npx expo run:android`.
+2. Crear `.env.local` con la URL del servidor (no es secreta):
+   - Emulador de Android: la PC es `10.0.2.2` → `EXPO_PUBLIC_API_URL=http://10.0.2.2:8787`
+   - Teléfono real con Expo Go: la IP de tu PC en el Wi-Fi (ver `ipconfig`) → `EXPO_PUBLIC_API_URL=http://192.168.1.50:8787`
+3. Volver a arrancar la app.
 
 Sin `EXPO_PUBLIC_API_URL`, la app arranca en modo **solo este teléfono**.
 

@@ -1,234 +1,256 @@
 /**
- * Repositorio local (fuente de verdad del teléfono). Toda escritura:
- *   1) guarda la entidad y 2) encola el cambio en sync_outbox
+ * Repositorio local (fuente de verdad del teléfono).
+ *
+ * Toda escritura:
+ *   1) cifra la entidad (AES-256-GCM, contexto = "<tabla>:<id>")
+ *   2) guarda la fila y 3) encola el cambio (también cifrado) en sync_outbox
  * dentro de UNA transacción exclusiva → nunca se pierde un cambio sin subir.
+ *
+ * Toda lectura descifra; si un registro fue manipulado, la etiqueta GCM no
+ * coincide y se lanza RecordIntegrityError (la pantalla muestra estado "error").
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { DailyClosing, Movement, Product, Sale } from '../../domain/types';
-import { getDatabase } from '../db/database';
+import { getStorage } from '../db/database';
 import { emitDataChanged } from '../dataEvents';
-import {
-  type ClosingRow,
-  type MovementRow,
-  type ProductRow,
-  type SaleRow,
-  toClosing,
-  toMovement,
-  toProduct,
-  toSale,
-} from './mappers';
-import type { OutboxItem, SyncChange } from './syncTypes';
+import type { RecordCipher } from '../secure/recordCipher';
+import type { OutboxItem, RemoteMovement, SyncChange, SyncEntity } from './syncTypes';
+
+// Contextos de cifrado (Additional Authenticated Data). Una fila copiada a otra no descifra.
+const ctx = {
+  product: (id: string) => `product:${id}`,
+  movement: (id: string) => `movement:${id}`,
+  photo: (id: string) => `movement-photo:${id}`,
+  sale: (id: string) => `sale:${id}`,
+  closing: (date: string) => `closing:${date}`,
+  outbox: (entity: string, id: string) => `outbox:${entity}:${id}`,
+};
+
+interface PayloadRow {
+  id: string;
+  payload: string;
+}
+
+async function openAll<T>(cipher: RecordCipher, rows: PayloadRow[], context: (id: string) => string): Promise<T[]> {
+  return Promise.all(rows.map((r) => cipher.open<T>(context(r.id), r.payload)));
+}
 
 // ---------- Lecturas ----------
 
 export async function listProducts(): Promise<Product[]> {
-  const db = await getDatabase();
-  const rows = await db.getAllAsync<ProductRow>('SELECT * FROM products ORDER BY active DESC, name ASC;');
-  return rows.map(toProduct);
+  const { db, cipher } = await getStorage();
+  const rows = await db.getAllAsync<PayloadRow>('SELECT id, payload FROM products;');
+  const products = await openAll<Product>(cipher, rows, ctx.product);
+  return products.sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
 }
 
-export async function listMovements(businessDate?: string): Promise<Movement[]> {
-  const db = await getDatabase();
+/** Movimientos sin foto (liviano, para listas y cálculos). */
+export async function listMovementsLight(businessDate?: string): Promise<Movement[]> {
+  const { db, cipher } = await getStorage();
   const rows = businessDate
-    ? await db.getAllAsync<MovementRow>(
-        'SELECT * FROM movements WHERE business_date = ? ORDER BY created_at DESC;',
+    ? await db.getAllAsync<PayloadRow>(
+        'SELECT id, payload FROM movements WHERE business_date = ? ORDER BY created_at DESC;',
         businessDate,
       )
-    : await db.getAllAsync<MovementRow>('SELECT * FROM movements ORDER BY created_at DESC;');
-  return rows.map(toMovement);
+    : await db.getAllAsync<PayloadRow>('SELECT id, payload FROM movements ORDER BY created_at DESC;');
+  const movements = await openAll<RemoteMovement>(cipher, rows, ctx.movement);
+  return movements.map((m) => ({ ...m, photoBase64: null }));
 }
 
-/** Igual que listMovements pero sin cargar las fotos (más liviano para cálculos). */
-export async function listMovementsLight(): Promise<Movement[]> {
-  const db = await getDatabase();
-  const rows = await db.getAllAsync<MovementRow>(
-    `SELECT id, kind, product_id, cold_room, pounds, unit_cost_cents, note, NULL AS photo_base64,
-            recorded_by, business_date, created_at
-       FROM movements ORDER BY created_at DESC;`,
+/** Un movimiento con su foto (solo para la pantalla de detalle). */
+export async function getMovement(id: string): Promise<Movement | null> {
+  const { db, cipher } = await getStorage();
+  const row = await db.getFirstAsync<PayloadRow & { photo: string | null }>(
+    'SELECT id, payload, photo FROM movements WHERE id = ?;',
+    id,
   );
-  return rows.map(toMovement);
+  if (!row) return null;
+  const movement = await cipher.open<RemoteMovement>(ctx.movement(row.id), row.payload);
+  const photoBase64 = row.photo ? await cipher.open<string>(ctx.photo(row.id), row.photo, { cache: false }) : null;
+  return { ...movement, photoBase64 };
 }
 
 export async function listSales(businessDate: string): Promise<Sale[]> {
-  const db = await getDatabase();
-  const rows = await db.getAllAsync<SaleRow>(
-    'SELECT * FROM sales WHERE business_date = ? ORDER BY created_at DESC;',
+  const { db, cipher } = await getStorage();
+  const rows = await db.getAllAsync<PayloadRow>(
+    'SELECT id, payload FROM sales WHERE business_date = ? ORDER BY created_at DESC;',
     businessDate,
   );
-  return rows.map(toSale);
+  return openAll<Sale>(cipher, rows, ctx.sale);
 }
 
 export async function getClosing(businessDate: string): Promise<DailyClosing | null> {
-  const db = await getDatabase();
-  const row = await db.getFirstAsync<ClosingRow>('SELECT * FROM closings WHERE business_date = ?;', businessDate);
-  return row ? toClosing(row) : null;
-}
-
-export async function listClosings(limit = 30): Promise<DailyClosing[]> {
-  const db = await getDatabase();
-  const rows = await db.getAllAsync<ClosingRow>(
-    'SELECT * FROM closings ORDER BY business_date DESC LIMIT ?;',
-    limit,
+  const { db, cipher } = await getStorage();
+  const row = await db.getFirstAsync<{ payload: string }>(
+    'SELECT payload FROM closings WHERE business_date = ?;',
+    businessDate,
   );
-  return rows.map(toClosing);
+  return row ? cipher.open<DailyClosing>(ctx.closing(businessDate), row.payload) : null;
 }
 
 // ---------- Escrituras (con outbox) ----------
 
-async function enqueue(txn: SQLiteDatabase, change: SyncChange): Promise<void> {
+interface SealedOutbox {
+  entity: SyncEntity;
+  id: string;
+  payload: string;
+}
+
+async function sealOutbox(cipher: RecordCipher, change: SyncChange): Promise<SealedOutbox> {
+  return {
+    entity: change.entity,
+    id: change.id,
+    payload: await cipher.seal(ctx.outbox(change.entity, change.id), change.data),
+  };
+}
+
+async function enqueue(txn: SQLiteDatabase, item: SealedOutbox): Promise<void> {
   await txn.runAsync(
-    'INSERT INTO sync_outbox (entity, entity_id, payload_json, created_at) VALUES (?, ?, ?, ?);',
-    change.entity,
-    change.id,
-    JSON.stringify(change.data),
+    'INSERT INTO sync_outbox (entity, entity_id, payload, created_at) VALUES (?, ?, ?, ?);',
+    item.entity,
+    item.id,
+    item.payload,
     new Date().toISOString(),
   );
 }
 
 export async function saveProduct(p: Product): Promise<void> {
-  const db = await getDatabase();
+  const { db, cipher } = await getStorage();
+  const sealed = await cipher.seal(ctx.product(p.id), p);
+  const outbox = await sealOutbox(cipher, { entity: 'product', id: p.id, data: p });
   await db.withExclusiveTransactionAsync(async (txn) => {
-    await upsertProduct(txn, p);
-    await enqueue(txn, { entity: 'product', id: p.id, data: p });
+    await upsertProduct(txn, p, sealed);
+    await enqueue(txn, outbox);
   });
   emitDataChanged();
 }
 
 export async function addMovement(m: Movement): Promise<void> {
-  const db = await getDatabase();
+  const { db, cipher } = await getStorage();
+  const { photoBase64, ...remote } = m; // las fotos no salen del teléfono
+  const sealed = await cipher.seal(ctx.movement(m.id), remote);
+  const sealedPhoto = photoBase64 ? await cipher.seal(ctx.photo(m.id), photoBase64) : null;
+  const outbox = await sealOutbox(cipher, { entity: 'movement', id: m.id, data: remote });
   await db.withExclusiveTransactionAsync(async (txn) => {
-    await insertMovement(txn, m);
-    const { photoBase64: _photo, ...remote } = m; // las fotos no salen del teléfono
-    await enqueue(txn, { entity: 'movement', id: m.id, data: remote });
+    await insertMovement(txn, remote, sealed, sealedPhoto);
+    await enqueue(txn, outbox);
   });
   emitDataChanged();
 }
 
 export async function addSale(s: Sale): Promise<void> {
-  const db = await getDatabase();
+  const { db, cipher } = await getStorage();
+  const sealed = await cipher.seal(ctx.sale(s.id), s);
+  const outbox = await sealOutbox(cipher, { entity: 'sale', id: s.id, data: s });
   await db.withExclusiveTransactionAsync(async (txn) => {
-    await insertSale(txn, s);
-    await enqueue(txn, { entity: 'sale', id: s.id, data: s });
+    await insertSale(txn, s, sealed);
+    await enqueue(txn, outbox);
   });
   emitDataChanged();
 }
 
 export async function saveClosing(c: DailyClosing): Promise<void> {
-  const db = await getDatabase();
+  const { db, cipher } = await getStorage();
+  const sealed = await cipher.seal(ctx.closing(c.businessDate), c);
+  const outbox = await sealOutbox(cipher, { entity: 'closing', id: c.businessDate, data: c });
   await db.withExclusiveTransactionAsync(async (txn) => {
-    await upsertClosing(txn, c);
-    await enqueue(txn, { entity: 'closing', id: c.businessDate, data: c });
+    await upsertClosing(txn, c, sealed);
+    await enqueue(txn, outbox);
   });
   emitDataChanged();
 }
 
-async function upsertProduct(txn: SQLiteDatabase, p: Product): Promise<void> {
+async function upsertProduct(txn: SQLiteDatabase, p: Product, sealed: string): Promise<void> {
+  // Last-writer-wins por updated_at (en claro solo para poder comparar).
   await txn.runAsync(
-    `INSERT INTO products (id, name, species, cost_per_lb_cents, price_per_lb_cents, active, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET
-       name = excluded.name, species = excluded.species,
-       cost_per_lb_cents = excluded.cost_per_lb_cents, price_per_lb_cents = excluded.price_per_lb_cents,
-       active = excluded.active, updated_at = excluded.updated_at
+    `INSERT INTO products (id, updated_at, payload) VALUES (?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at, payload = excluded.payload
      WHERE excluded.updated_at >= products.updated_at;`,
     p.id,
-    p.name,
-    p.species,
-    p.costPerLbCents,
-    p.pricePerLbCents,
-    p.active ? 1 : 0,
     p.updatedAt,
+    sealed,
   );
 }
 
-async function insertMovement(txn: SQLiteDatabase, m: Movement): Promise<void> {
+async function insertMovement(
+  txn: SQLiteDatabase,
+  m: RemoteMovement,
+  sealed: string,
+  sealedPhoto: string | null,
+): Promise<void> {
+  // Inmutables: un reenvío del servidor no pisa la copia local (que puede tener foto).
   await txn.runAsync(
-    `INSERT OR IGNORE INTO movements
-       (id, kind, product_id, cold_room, pounds, unit_cost_cents, note, photo_base64, recorded_by, business_date, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+    'INSERT OR IGNORE INTO movements (id, business_date, created_at, payload, photo) VALUES (?, ?, ?, ?, ?);',
     m.id,
-    m.kind,
-    m.productId,
-    m.coldRoom,
-    m.pounds,
-    m.unitCostCents,
-    m.note,
-    m.photoBase64,
-    m.recordedBy,
     m.businessDate,
     m.createdAt,
+    sealed,
+    sealedPhoto,
   );
 }
 
-async function insertSale(txn: SQLiteDatabase, s: Sale): Promise<void> {
+async function insertSale(txn: SQLiteDatabase, s: Sale, sealed: string): Promise<void> {
   await txn.runAsync(
-    `INSERT OR IGNORE INTO sales
-       (id, product_id, pounds, unit_price_cents, unit_cost_cents, payment_method, recorded_by, business_date, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+    'INSERT OR IGNORE INTO sales (id, business_date, created_at, payload) VALUES (?, ?, ?, ?);',
     s.id,
-    s.productId,
-    s.pounds,
-    s.unitPriceCents,
-    s.unitCostCents,
-    s.paymentMethod,
-    s.recordedBy,
     s.businessDate,
     s.createdAt,
+    sealed,
   );
 }
 
-async function upsertClosing(txn: SQLiteDatabase, c: DailyClosing): Promise<void> {
+async function upsertClosing(txn: SQLiteDatabase, c: DailyClosing, sealed: string): Promise<void> {
   await txn.runAsync(
-    `INSERT INTO closings (business_date, cash_counted_cents, notes, closed_by, closed_at, summary_json)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(business_date) DO UPDATE SET
-       cash_counted_cents = excluded.cash_counted_cents, notes = excluded.notes,
-       closed_by = excluded.closed_by, closed_at = excluded.closed_at, summary_json = excluded.summary_json
+    `INSERT INTO closings (business_date, closed_at, payload) VALUES (?, ?, ?)
+     ON CONFLICT(business_date) DO UPDATE SET closed_at = excluded.closed_at, payload = excluded.payload
      WHERE excluded.closed_at >= closings.closed_at;`,
     c.businessDate,
-    c.cashCountedCents,
-    c.notes,
-    c.closedBy,
     c.closedAt,
-    JSON.stringify(c.summary),
+    sealed,
   );
 }
 
 // ---------- Sincronización ----------
 
 export async function pendingOutboxCount(): Promise<number> {
-  const db = await getDatabase();
+  const { db } = await getStorage();
   const row = await db.getFirstAsync<{ n: number }>('SELECT count(*) AS n FROM sync_outbox;');
   return row?.n ?? 0;
 }
 
 export async function peekOutbox(limit: number): Promise<OutboxItem[]> {
-  const db = await getDatabase();
+  const { db, cipher } = await getStorage();
   const rows = await db.getAllAsync<{
     seq: number;
-    entity: SyncChange['entity'];
+    entity: SyncEntity;
     entity_id: string;
-    payload_json: string;
+    payload: string;
     attempts: number;
-  }>('SELECT seq, entity, entity_id, payload_json, attempts FROM sync_outbox ORDER BY seq ASC LIMIT ?;', limit);
-  return rows.map((r) => ({
-    seq: r.seq,
-    attempts: r.attempts,
-    change: { entity: r.entity, id: r.entity_id, data: JSON.parse(r.payload_json) } as SyncChange,
-  }));
+  }>('SELECT seq, entity, entity_id, payload, attempts FROM sync_outbox ORDER BY seq ASC LIMIT ?;', limit);
+  return Promise.all(
+    rows.map(async (r) => ({
+      seq: r.seq,
+      attempts: r.attempts,
+      change: {
+        entity: r.entity,
+        id: r.entity_id,
+        data: await cipher.open(ctx.outbox(r.entity, r.entity_id), r.payload, { cache: false }),
+      } as SyncChange,
+    })),
+  );
 }
 
 export async function removeFromOutbox(seqs: number[]): Promise<void> {
   if (seqs.length === 0) return;
-  const db = await getDatabase();
+  const { db } = await getStorage();
   const placeholders = seqs.map(() => '?').join(',');
   await db.runAsync(`DELETE FROM sync_outbox WHERE seq IN (${placeholders});`, ...seqs);
 }
 
 export async function markOutboxAttempt(seqs: number[]): Promise<void> {
   if (seqs.length === 0) return;
-  const db = await getDatabase();
+  const { db } = await getStorage();
   const placeholders = seqs.map(() => '?').join(',');
   await db.runAsync(`UPDATE sync_outbox SET attempts = attempts + 1 WHERE seq IN (${placeholders});`, ...seqs);
 }
@@ -236,21 +258,36 @@ export async function markOutboxAttempt(seqs: number[]): Promise<void> {
 /** Aplica cambios que vienen del servidor SIN volver a encolarlos. */
 export async function applyRemoteChanges(changes: SyncChange[]): Promise<void> {
   if (changes.length === 0) return;
-  const db = await getDatabase();
-  await db.withExclusiveTransactionAsync(async (txn) => {
-    for (const c of changes) {
+  const { db, cipher } = await getStorage();
+  // Cifrar antes de abrir la transacción (la mantiene corta).
+  const sealed = await Promise.all(
+    changes.map(async (c) => {
       switch (c.entity) {
         case 'product':
-          await upsertProduct(txn, c.data);
+          return { c, payload: await cipher.seal(ctx.product(c.id), c.data) };
+        case 'movement':
+          return { c, payload: await cipher.seal(ctx.movement(c.id), c.data) };
+        case 'sale':
+          return { c, payload: await cipher.seal(ctx.sale(c.id), c.data) };
+        case 'closing':
+          return { c, payload: await cipher.seal(ctx.closing(c.id), c.data) };
+      }
+    }),
+  );
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    for (const { c, payload } of sealed) {
+      switch (c.entity) {
+        case 'product':
+          await upsertProduct(txn, c.data, payload);
           break;
         case 'movement':
-          await insertMovement(txn, { ...c.data, photoBase64: null });
+          await insertMovement(txn, c.data, payload, null);
           break;
         case 'sale':
-          await insertSale(txn, c.data);
+          await insertSale(txn, c.data, payload);
           break;
         case 'closing':
-          await upsertClosing(txn, c.data);
+          await upsertClosing(txn, c.data, payload);
           break;
       }
     }
@@ -259,13 +296,13 @@ export async function applyRemoteChanges(changes: SyncChange[]): Promise<void> {
 }
 
 export async function getSyncState(key: string): Promise<string | null> {
-  const db = await getDatabase();
+  const { db } = await getStorage();
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM sync_state WHERE key = ?;', key);
   return row?.value ?? null;
 }
 
 export async function setSyncState(key: string, value: string): Promise<void> {
-  const db = await getDatabase();
+  const { db } = await getStorage();
   await db.runAsync(
     'INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;',
     key,

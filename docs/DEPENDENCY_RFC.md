@@ -35,8 +35,11 @@ Cada dependencia de ejecución tiene su `[DEPENDENCY RFC]`. Las del template de 
 - **Alternativas:** expo-camera (UI propia, más código y mismo permiso).
 
 ## [DEPENDENCY RFC] expo-crypto
-- **Propósito:** UUID v4 y bytes aleatorios para la llave de SQLCipher.
-- **Permisos:** ninguno. Usa el CSPRNG del SO.
+- **Propósito:** UUID v4, bytes aleatorios para las llaves y **AES-256-GCM** para el cifrado por
+  registro (capa 1), que funciona en Expo Go.
+- **Permisos:** ninguno. Usa el CSPRNG y las primitivas criptográficas del SO (CryptoKit en iOS,
+  `javax.crypto` en Android). No se implementa criptografía propia: solo el formato del sobre
+  (`v1:` + IV|cifrado|tag) y la codificación UTF-8.
 
 ## [DEPENDENCY RFC] @react-native-community/netinfo
 - **Propósito:** detectar corte/retorno de red para el estado `offline` y disparar la sincronización.
@@ -55,7 +58,7 @@ Cada dependencia de ejecución tiene su `[DEPENDENCY RFC]`. Las del template de 
 - **Permisos:** ninguno (solo build).
 
 ## Dependencias de desarrollo
-`jest`, `jest-expo`, `@types/jest`, `typescript`: no se incluyen en el binario.
+`jest`, `jest-expo`, `@types/jest`, `@types/node` (solo para las pruebas que usan WebCrypto de Node), `typescript`: no se incluyen en el binario.
 
 ## Servidor (`server/`)
 **Cero dependencias**: solo módulos nativos de Node (`node:http`, `node:crypto`, `node:fs`, `node:test`).

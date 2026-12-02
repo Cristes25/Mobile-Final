@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import { computeColdRoomStock, computeDailySummary } from '../domain/calculations';
 import { businessDateOf } from '../domain/money';
+import { getStorageProtection } from '../data/db/database';
 import * as repo from '../data/repositories/localRepository';
 import { useOwnerLock } from './OwnerLockProvider';
 import { useSignedInSession } from './SessionProvider';
@@ -19,17 +20,19 @@ export function useDashboardViewModel() {
   }, [lock]);
 
   const { state, reload } = useLocalQuery(async () => {
-    const [products, movements, sales, closing] = await Promise.all([
+    const [products, movements, sales, closing, protection] = await Promise.all([
       repo.listProducts(),
       repo.listMovementsLight(),
       repo.listSales(today),
       repo.getClosing(today),
+      getStorageProtection(),
     ]);
     return {
       summary: computeDailySummary(today, products, movements, sales),
       stock: computeColdRoomStock(products, movements),
       closed: closing !== null,
       productCount: products.length,
+      protection,
     };
   }, [today]);
 

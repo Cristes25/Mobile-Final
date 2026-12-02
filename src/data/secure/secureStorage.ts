@@ -9,6 +9,7 @@ import type { Session } from '../../domain/types';
 
 const KEYS = {
   dbKey: 'carniceria.db_key.v1',
+  recordKey: 'carniceria.record_key.v1',
   token: 'carniceria.session_token.v1',
   session: 'carniceria.session.v1',
 } as const;
@@ -28,11 +29,23 @@ function toHex(bytes: Uint8Array): string {
  * Llave de 256 bits para SQLCipher. Se genera una sola vez con el CSPRNG del
  * sistema y vive solamente en el KeyStore/Keychain.
  */
-export async function getOrCreateDatabaseKey(): Promise<string> {
-  const existing = await SecureStore.getItemAsync(KEYS.dbKey, OPTIONS);
+export function getOrCreateDatabaseKey(): Promise<string> {
+  return getOrCreateKey(KEYS.dbKey);
+}
+
+/**
+ * Llave AES-256 para el cifrado por registro (capa 1, funciona en Expo Go).
+ * Separada de la llave de SQLCipher: comprometer una no revela la otra.
+ */
+export function getOrCreateRecordKey(): Promise<string> {
+  return getOrCreateKey(KEYS.recordKey);
+}
+
+async function getOrCreateKey(name: string): Promise<string> {
+  const existing = await SecureStore.getItemAsync(name, OPTIONS);
   if (existing && /^[0-9a-f]{64}$/.test(existing)) return existing;
   const key = toHex(await Crypto.getRandomBytesAsync(32));
-  await SecureStore.setItemAsync(KEYS.dbKey, key, OPTIONS);
+  await SecureStore.setItemAsync(name, key, OPTIONS);
   return key;
 }
 

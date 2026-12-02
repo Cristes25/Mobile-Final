@@ -76,6 +76,17 @@ export function DashboardScreen() {
             ) : null}
 
             <Card>
+              <Label>Protección de datos</Label>
+              <StatRow label="Registros cifrados (AES-256-GCM)" value="✓ Activo" tone="success" />
+              <StatRow
+                label="Archivo cifrado (SQLCipher)"
+                value={d.protection.fileEncryption ? '✓ Activo' : '— Expo Go'}
+                tone={d.protection.fileEncryption ? 'success' : 'warning'}
+              />
+              <Muted>Llaves guardadas en el Keychain / KeyStore del teléfono.</Muted>
+            </Card>
+
+            <Card>
               <Label>Existencia en cuartos fríos</Label>
               {d.stock.length === 0 ? <Muted>Sin productos.</Muted> : null}
               {d.stock.map((s) => (
