@@ -4,7 +4,8 @@
 |---|---|---|
 | Llaves de API embebidas en el binario | No existen. La app solo conoce la URL pública del servidor (`EXPO_PUBLIC_API_URL`). Cualquier servicio externo se llama desde `server/` (proxy) con llaves en variables de entorno del servidor. | `src/data/remote/apiClient.ts` |
 | Token en texto plano | Token aleatorio de 256 bits guardado en Keychain/KeyStore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`). En el servidor solo se guarda su SHA-256 y vence a los 7 días. | `secureStorage.ts`, `server/src/auth.js` |
-| SQLite sin cifrar | SQLCipher (AES-256). Llave de 32 bytes del CSPRNG, solo en Keychain/KeyStore. Se verifica la llave al abrir. | `src/data/db/database.ts`, `app.json` |
+| SQLite sin cifrar | **Dos capas.** Capa 1 (siempre, también en Expo Go): cada registro se guarda cifrado con AES-256-GCM (`expo-crypto`), con el contexto `tabla:id` como datos autenticados → un registro manipulado o copiado a otra fila no descifra. Capa 2 (builds nativos): SQLCipher cifra el archivo completo. Dos llaves distintas de 256 bits del CSPRNG, solo en Keychain/KeyStore. La pantalla Inicio muestra qué capas están activas. | `src/data/secure/recordCipher.ts`, `src/data/db/database.ts`, `app.json` |
+| Manipulación de la base local | AES-GCM autentica cada registro: un byte cambiado → `RecordIntegrityError` y la pantalla pasa a estado de error (no se usan datos alterados). Probado en `recordCipher.test.ts`. | `src/data/secure/recordCipher.ts` |
 | Extracción por backup (`adb backup`, iCloud) | `allowBackup: false`; reglas de exclusión de expo-secure-store; ítems `THIS_DEVICE_ONLY`. | `app.json` |
 | Deep links / intents vulnerables | No hay `scheme` ni `linking`. El único intent-filter del manifiesto es MAIN/LAUNCHER (verificado con `npx expo config --type introspect`). | `RootNavigator.tsx` |
 | Ingeniería inversa del binario | JS compilado a bytecode Hermes (`.hbc`); R8/ProGuard y shrink de recursos en release; no hay secretos que extraer. | `app.json` (expo-build-properties) |
@@ -18,6 +19,12 @@
 | Errores que filtran información | El servidor nunca devuelve stack traces; la app muestra mensajes genéricos. | `server.js`, `apiClient.ts` |
 
 ## Riesgos aceptados / pendientes
+- **Metadatos en claro (capa 1):** ids, fechas (`business_date`, `created_at`, `updated_at`) y el
+  tipo de tabla quedan sin cifrar porque se usan para buscar y ordenar. Revelan *cuándo* hubo
+  actividad, no *qué* ni *cuánto*: libras, costos, precios, notas, fotos y ganancias están cifrados.
+  En builds nativos SQLCipher cifra también esos metadatos.
+- **Expo Go:** sin SQLCipher (no está incluido en Expo Go). Queda la capa 1, que cumple
+  "datos locales cifrados con llave en Keychain/KeyStore". La entrega final se recomienda en build nativo (ambas capas).
 - **Root/jailbreak:** con el teléfono rooteado y desbloqueado, un atacante podría leer la llave en
   memoria. Mitigación futura: detección de root (requiere otra RFC).
 - **Certificate pinning:** no implementado; depende de HTTPS estándar. Mejora futura.

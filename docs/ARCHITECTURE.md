@@ -19,8 +19,8 @@ ViewModel (src/viewmodels) hooks: estado de pantalla + acciones
 Model
  ├─ domain/   cálculos puros (cierre, existencias, dinero)      ← 100% probado
  ├─ data/
- │   ├─ secure/       Keychain / KeyStore
- │   ├─ db/           SQLite + SQLCipher + migraciones
+ │   ├─ secure/       Keychain / KeyStore + cifrado por registro (AES-256-GCM)
+ │   ├─ db/           SQLite (+ SQLCipher en builds nativos) + migraciones
  │   ├─ repositories/ lecturas/escrituras + outbox en la misma transacción
  │   ├─ remote/       apiClient (nunca lanza), authApi, syncApi
  │   └─ sync/         SyncEngine (puro, probado) + SyncManager (ciclo de vida)
@@ -60,6 +60,19 @@ stateDiagram-v2
 
 Formularios: `editing → saving → saved | error`. Sincronización: `idle ⇄ syncing → offline | error | unauthorized`.
 
+## Almacenamiento cifrado (dos capas)
+
+| | Expo Go | Build nativo |
+|---|---|---|
+| Capa 1: cada registro cifrado con AES-256-GCM | ✓ | ✓ |
+| Capa 2: archivo completo cifrado con SQLCipher | — | ✓ |
+
+Cada fila guarda `payload = "v1:" + base64(IV | cifrado | tag)`. El contexto `tabla:id` va como
+datos autenticados (AAD). Solo ids y fechas quedan en claro para poder buscar por día. Los cálculos
+(cierre, existencias) ya se hacen en el código de la app, así que la base no necesita leer los números.
+Los registros descifrados se guardan en una caché en memoria por texto cifrado, para no
+descifrar todo el historial en cada recarga.
+
 ## Sincronización offline-first
 1. Cada escritura guarda la entidad **y** un registro en `sync_outbox` en una sola transacción.
 2. `SyncManager` sincroniza cuando: vuelve la red, la app vuelve a primer plano, hay datos nuevos
@@ -80,7 +93,8 @@ Formularios: `editing → saving → saved | error`. Sincronización: `idle ⇄ 
 | Corte de red a mitad de sync | `AbortController` cancela; el outbox queda intacto. |
 
 ## Guion de la demo "Offline Drop" (10%)
-1. Iniciar el servidor (`server/`) y entrar con el usuario `dueno` en el emulador.
+1. Iniciar el servidor (`server/`) y entrar con el usuario `dueno` en el emulador (o en el iPhone con Expo Go).
+   En Inicio, la tarjeta **Protección de datos** muestra qué capas de cifrado están activas.
 2. Mostrar Inicio: sincronización **● Al día**.
 3. **Cortar la red** (modo avión en el emulador o `adb shell svc wifi disable && adb shell svc data disable`).
 4. Aparece el aviso amarillo "Sin conexión…". Registrar una salida de bodega con foto y dos ventas.

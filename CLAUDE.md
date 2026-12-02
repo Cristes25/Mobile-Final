@@ -22,7 +22,7 @@ Estas reglas son obligatorias para cualquier código generado por IA en este pro
 - "Sin red" es el estado `offline`, no un error: la UI sigue mostrando datos locales.
 
 ## 3. KEYSTORE PROTECTION — cero llaves en texto plano
-- Tokens, sesión y la llave de SQLCipher SOLO en `src/data/secure/secureStorage.ts`
+- Tokens, sesión y las llaves (SQLCipher + cifrado por registro) SOLO en `src/data/secure/secureStorage.ts`
   (iOS Keychain / Android KeyStore, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`).
 - PROHIBIDO: AsyncStorage, llaves en el código, `.env` con secretos, `console.log` de datos sensibles.
 - La app no contiene llaves de terceros. `EXPO_PUBLIC_API_URL` es pública por diseño;
@@ -42,6 +42,9 @@ Estas reglas son obligatorias para cualquier código generado por IA en este pro
 ## 6. SECURITY
 - No registrar deep links: no definir `scheme` ni `linking` en React Navigation.
 - `android.allowBackup = false`; minificación R8 en release; sin tráfico HTTP en claro.
+- Base local en DOS capas: todo registro nuevo se guarda con `cipher.seal(contexto, valor)` y se lee con
+  `cipher.open(...)` (AES-256-GCM, `src/data/secure/recordCipher.ts`). PROHIBIDO guardar datos del
+  negocio en columnas en claro; solo ids y fechas para índices. SQLCipher es la segunda capa (builds nativos).
 - Validar todo dato que venga del servidor (`src/data/sync/validation.ts`) antes de escribirlo.
 - Fotos: solo cámara, sin EXIF, guardadas dentro de la base cifrada, nunca sincronizadas.
 
@@ -49,7 +52,8 @@ Estas reglas son obligatorias para cualquier código generado por IA en este pro
 ```bash
 npm test               # pruebas (jest-expo)
 npm run typecheck      # tsc --noEmit
-npx expo run:android   # build de desarrollo (SQLCipher NO funciona en Expo Go)
+npx expo start         # Expo Go (solo capa 1 de cifrado)
+npx expo run:android   # build nativo (capas 1 + 2: SQLCipher)
 ```
 Ejecutar `npm test` y `npm run typecheck` antes de dar una tarea por terminada.
 

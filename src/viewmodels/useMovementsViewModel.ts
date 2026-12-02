@@ -32,8 +32,7 @@ export function useMovementsViewModel() {
 /** Detalle de un movimiento (incluye la foto, que solo se carga aquí). */
 export function useMovementDetailViewModel(id: string) {
   return useLocalQuery(async () => {
-    const [movements, products] = await Promise.all([repo.listMovements(), repo.listProducts()]);
-    const movement = movements.find((m) => m.id === id) ?? null;
+    const [movement, products] = await Promise.all([repo.getMovement(id), repo.listProducts()]);
     const product = movement ? products.find((p) => p.id === movement.productId) ?? null : null;
     return { movement, product };
   }, [id]);
