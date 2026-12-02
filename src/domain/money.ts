@@ -8,6 +8,13 @@ export function businessDateOf(date: Date = new Date()): string {
   return shifted.toISOString().slice(0, 10);
 }
 
+/** Suma (o resta) días a una fecha YYYY-MM-DD. */
+export function shiftDate(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 /** Libras × precio por libra (centavos) → centavos, redondeado. */
 export function amountCents(pounds: number, perLbCents: number): number {
   return Math.round(pounds * perLbCents);

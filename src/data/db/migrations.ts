@@ -49,6 +49,20 @@ const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // v2: caja confirma lo que recibe de bodega + configuración local (pedido sugerido).
+  `
+  CREATE TABLE receptions (
+    id TEXT PRIMARY KEY NOT NULL,
+    business_date TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    payload TEXT NOT NULL
+  );
+  CREATE INDEX idx_receptions_date ON receptions (business_date);
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    payload TEXT NOT NULL
+  );
+  `,
 ];
 
 export async function runMigrations(db: SQLiteDatabase): Promise<void> {

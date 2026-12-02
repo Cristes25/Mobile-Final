@@ -2,7 +2,8 @@ import { Text, View } from 'react-native';
 
 import { formatCordobas, formatPounds } from '../../domain/money';
 import { useClosingViewModel } from '../../viewmodels/useClosingViewModel';
-import { Banner, Button, Card, Field, Label, Muted, Row, Screen, StatRow, Title } from '../components';
+import { Banner, Button, Card, Field, Label, Muted, Row, Screen, StatRow } from '../components';
+import { LockedView } from '../components/LockedView';
 import { StateView } from '../components/StateView';
 import { colors, spacing } from '../theme';
 
@@ -11,17 +12,12 @@ export function ClosingScreen() {
 
   if (vm.locked) {
     return (
-      <Screen scroll={false}>
-        <View style={{ flex: 1, justifyContent: 'center', gap: spacing.md }}>
-          <Text style={{ fontSize: 48, textAlign: 'center' }} accessibilityElementsHidden>
-            🔒
-          </Text>
-          <Title>Cierre del día</Title>
-          <Muted>Los costos y las ganancias están protegidos. Usa tu huella, tu rostro o el PIN del teléfono.</Muted>
-          {vm.unlockError ? <Banner tone="danger">{vm.unlockError}</Banner> : null}
-          <Button title="Desbloquear" onPress={() => void vm.unlock()} />
-        </View>
-      </Screen>
+      <LockedView
+        title="Cierre del día"
+        message="Los costos y las ganancias están protegidos. Usa tu huella, tu rostro o el PIN del teléfono."
+        error={vm.unlockError}
+        onUnlock={() => void vm.unlock()}
+      />
     );
   }
 
@@ -67,7 +63,18 @@ export function ClosingScreen() {
               <Card>
                 <Label>Cuarto frío</Label>
                 <StatRow label="Compras recibidas (costo)" value={formatCordobas(s.receivedCostCents)} />
-                <StatRow label="Descargado a mostrador" value={`${formatPounds(s.unloadedLb)} · ${formatCordobas(s.unloadedCostCents)}`} />
+                <StatRow label="Bodega descargó" value={`${formatPounds(s.unloadedLb)} · ${formatCordobas(s.unloadedCostCents)}`} />
+                <StatRow label="Caja confirmó recibir" value={formatPounds(s.receivedLb ?? 0)} />
+                <StatRow
+                  label="Faltante bodega → caja"
+                  value={formatPounds(s.transferShortLb ?? 0)}
+                  tone={(s.transferShortLb ?? 0) > 0 ? 'danger' : undefined}
+                />
+                {(s.pendingReceptions ?? 0) > 0 ? (
+                  <Banner tone="warning">
+                    Caja no ha confirmado {s.pendingReceptions} salida{s.pendingReceptions === 1 ? '' : 's'} de bodega.
+                  </Banner>
+                ) : null}
                 <StatRow label="Vendido" value={formatPounds(s.soldLb)} />
                 <StatRow
                   label="Sobrante / merma"
@@ -83,8 +90,8 @@ export function ClosingScreen() {
                   <View key={p.productId} style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm }}>
                     <Text style={{ fontWeight: '700', fontSize: 16 }}>{p.productName}</Text>
                     <Muted>
-                      Descargado {formatPounds(p.unloadedLb)} · vendido {formatPounds(p.soldLb)} · diferencia{' '}
-                      {formatPounds(p.differenceLb)}
+                      Bodega {formatPounds(p.unloadedLb)} · caja recibió {formatPounds(p.receivedLb ?? 0)} · vendido{' '}
+                      {formatPounds(p.soldLb)} · sobrante {formatPounds(p.differenceLb)}
                     </Muted>
                     <StatRow label="Venta / ganancia" value={`${formatCordobas(p.salesCents)} / ${formatCordobas(p.profitCents)}`} />
                   </View>

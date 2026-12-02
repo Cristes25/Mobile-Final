@@ -63,6 +63,21 @@ export function validateChange(c) {
         JSON.stringify(d.summary).length < 100_000
         ? null
         : 'cierre inválido';
+    case 'reception':
+      return isId(c.id) &&
+        d.id === c.id &&
+        d.movementId === c.id &&
+        isId(d.productId) &&
+        typeof d.receivedLb === 'number' &&
+        Number.isFinite(d.receivedLb) &&
+        d.receivedLb >= 0 &&
+        d.receivedLb <= 10_000 &&
+        isStr(d.note, 500) &&
+        isStr(d.recordedBy, 60) &&
+        isDate(d.businessDate) &&
+        isIso(d.createdAt)
+        ? null
+        : 'recepción inválida';
     default:
       return 'entidad desconocida';
   }
@@ -70,14 +85,17 @@ export function validateChange(c) {
 
 /** Qué entidades puede SUBIR cada rol (mínimo privilegio). */
 export const WRITE_PERMISSIONS = {
-  dueno: ['product', 'movement', 'sale', 'closing'],
+  dueno: ['product', 'movement', 'sale', 'closing', 'reception'],
   bodega: ['movement'],
-  caja: ['sale'],
+  caja: ['sale', 'reception'],
 };
 
-/** Qué entidades puede BAJAR cada rol: bodega y caja no ven cierres (ganancias). */
+/**
+ * Qué entidades puede BAJAR cada rol. Bodega y caja no ven cierres (ganancias).
+ * Caja baja las salidas de bodega para confirmarlas; bodega ve qué confirmó caja.
+ */
 export const READ_PERMISSIONS = {
-  dueno: ['product', 'movement', 'sale', 'closing'],
-  bodega: ['product', 'movement'],
-  caja: ['product', 'sale'],
+  dueno: ['product', 'movement', 'sale', 'closing', 'reception'],
+  bodega: ['product', 'movement', 'reception'],
+  caja: ['product', 'movement', 'sale', 'reception'],
 };

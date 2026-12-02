@@ -109,12 +109,26 @@ export function buildServer(store, { log = () => {} } = {}) {
       }
       // El autor lo pone el servidor (no se puede suplantar a otro usuario).
       const data = { ...c.data };
-      if (c.entity === 'movement' || c.entity === 'sale') data.recordedBy = session.username;
+      if (c.entity === 'movement' || c.entity === 'sale' || c.entity === 'reception') data.recordedBy = session.username;
       if (c.entity === 'closing') data.closedBy = session.username;
+
+      if (c.entity === 'reception') {
+        const movement = store.getRecord(`movement:${c.id}`);
+        // La salida de bodega aún no llega al servidor: ni aceptar ni rechazar → la app reintenta.
+        if (!movement) continue;
+        if (
+          movement.data.kind !== 'salida' ||
+          movement.data.productId !== data.productId ||
+          movement.data.businessDate !== data.businessDate
+        ) {
+          rejected.push({ key, reason: 'no coincide con la salida de bodega' });
+          continue;
+        }
+      }
 
       const existing = store.getRecord(key);
       if (existing) {
-        if (c.entity === 'movement' || c.entity === 'sale') {
+        if (c.entity === 'movement' || c.entity === 'sale' || c.entity === 'reception') {
           accepted.push(key); // inmutables: reenvío idempotente
           continue;
         }

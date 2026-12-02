@@ -14,6 +14,7 @@ before(async () => {
     ['dueno', 'dueno'],
     ['bodega1', 'bodega'],
     ['caja1', 'caja'],
+    ['caja2', 'caja'], // caja1 queda bloqueada por la prueba de fuerza bruta
   ]) {
     store.upsertUser({ username, role, ...(await hashPin('1234')) });
   }
@@ -132,5 +133,59 @@ describe('sync', () => {
     m.data.photoBase64 = 'AAAA';
     const body = await (await post('/sync/push', { changes: [m] }, dueno)).json();
     assert.equal(body.rejected.length, 1);
+  });
+});
+
+const reception = (id, extra = {}) => ({
+  entity: 'reception',
+  id,
+  data: {
+    id,
+    movementId: id,
+    productId: 'p1',
+    receivedLb: 9.5,
+    note: '',
+    recordedBy: 'quien-sea',
+    businessDate: '2026-11-30',
+    createdAt: '2026-11-30T16:00:00.000Z',
+    ...extra,
+  },
+});
+
+describe('recepciones (caja confirma lo que bajó bodega)', () => {
+  it('caja confirma una salida existente; el autor lo fija el servidor', async () => {
+    const caja = await login('caja2');
+    const body = await (await post('/sync/push', { changes: [reception('m1')] }, caja)).json();
+    assert.deepEqual(body.accepted, ['reception:m1']);
+    const dueno = await login('dueno');
+    const all = await (await get('/sync/pull?since=0', dueno)).json();
+    const r = all.changes.find((c) => c.entity === 'reception' && c.id === 'm1');
+    assert.equal(r.data.recordedBy, 'caja2');
+    assert.equal(r.data.receivedLb, 9.5);
+  });
+
+  it('si la salida aún no llegó al servidor, queda pendiente (ni aceptada ni rechazada)', async () => {
+    const caja = await login('caja2');
+    const body = await (await post('/sync/push', { changes: [reception('m-todavia-no')] }, caja)).json();
+    assert.deepEqual(body.accepted, []);
+    assert.deepEqual(body.rejected, []);
+  });
+
+  it('rechaza una recepción que no coincide con la salida', async () => {
+    const caja = await login('caja2');
+    const body = await (await post('/sync/push', { changes: [reception('m1', { productId: 'otro' })] }, caja)).json();
+    assert.equal(body.rejected[0].reason, 'no coincide con la salida de bodega');
+  });
+
+  it('bodega no puede confirmar; caja baja salidas y recepciones pero no cierres', async () => {
+    const bodega = await login('bodega1');
+    const pushed = await (await post('/sync/push', { changes: [reception('m1')] }, bodega)).json();
+    assert.equal(pushed.rejected[0].key, 'reception:m1');
+
+    const caja = await login('caja2');
+    const pulled = await (await get('/sync/pull?since=0', caja)).json();
+    const kinds = new Set(pulled.changes.map((c) => c.entity));
+    assert.ok(kinds.has('movement') && kinds.has('reception'));
+    assert.ok(!kinds.has('closing'));
   });
 });

@@ -11,7 +11,8 @@
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { DailyClosing, Movement, Product, Sale } from '../../domain/types';
+import { DEFAULT_ORDER_SETTINGS } from '../../domain/calculations';
+import type { DailyClosing, Movement, OrderSettings, Product, Reception, Sale } from '../../domain/types';
 import { getStorage } from '../db/database';
 import { emitDataChanged } from '../dataEvents';
 import type { RecordCipher } from '../secure/recordCipher';
@@ -24,6 +25,8 @@ const ctx = {
   photo: (id: string) => `movement-photo:${id}`,
   sale: (id: string) => `sale:${id}`,
   closing: (date: string) => `closing:${date}`,
+  reception: (id: string) => `reception:${id}`,
+  setting: (key: string) => `setting:${key}`,
   outbox: (entity: string, id: string) => `outbox:${entity}:${id}`,
 };
 
@@ -78,6 +81,44 @@ export async function listSales(businessDate: string): Promise<Sale[]> {
     businessDate,
   );
   return openAll<Sale>(cipher, rows, ctx.sale);
+}
+
+/** Ventas de un rango de días (para el pedido sugerido). */
+export async function listSalesBetween(fromDate: string, toDate: string): Promise<Sale[]> {
+  const { db, cipher } = await getStorage();
+  const rows = await db.getAllAsync<PayloadRow>(
+    'SELECT id, payload FROM sales WHERE business_date BETWEEN ? AND ? ORDER BY created_at DESC;',
+    fromDate,
+    toDate,
+  );
+  return openAll<Sale>(cipher, rows, ctx.sale);
+}
+
+export async function listReceptions(businessDate: string): Promise<Reception[]> {
+  const { db, cipher } = await getStorage();
+  const rows = await db.getAllAsync<PayloadRow>(
+    'SELECT id, payload FROM receptions WHERE business_date = ? ORDER BY created_at DESC;',
+    businessDate,
+  );
+  return openAll<Reception>(cipher, rows, ctx.reception);
+}
+
+export async function getOrderSettings(): Promise<OrderSettings> {
+  const { db, cipher } = await getStorage();
+  const row = await db.getFirstAsync<{ payload: string }>("SELECT payload FROM settings WHERE key = 'order';");
+  if (!row) return DEFAULT_ORDER_SETTINGS;
+  return { ...DEFAULT_ORDER_SETTINGS, ...(await cipher.open<OrderSettings>(ctx.setting('order'), row.payload)) };
+}
+
+/** Configuración local del dueño (no se sincroniza). */
+export async function saveOrderSettings(settings: OrderSettings): Promise<void> {
+  const { db, cipher } = await getStorage();
+  const payload = await cipher.seal(ctx.setting('order'), settings);
+  await db.runAsync(
+    "INSERT INTO settings (key, payload) VALUES ('order', ?) ON CONFLICT(key) DO UPDATE SET payload = excluded.payload;",
+    payload,
+  );
+  emitDataChanged();
 }
 
 export async function getClosing(businessDate: string): Promise<DailyClosing | null> {
@@ -150,6 +191,20 @@ export async function addSale(s: Sale): Promise<void> {
   emitDataChanged();
 }
 
+/** Caja confirma una salida. La primera confirmación es la que vale (inmutable). */
+export async function addReception(r: Reception): Promise<void> {
+  const { db, cipher } = await getStorage();
+  const sealed = await cipher.seal(ctx.reception(r.id), r);
+  const outbox = await sealOutbox(cipher, { entity: 'reception', id: r.id, data: r });
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const existing = await txn.getFirstAsync<{ id: string }>('SELECT id FROM receptions WHERE id = ?;', r.id);
+    if (existing) throw new Error('Esta salida ya fue confirmada.');
+    await insertReception(txn, r, sealed);
+    await enqueue(txn, outbox);
+  });
+  emitDataChanged();
+}
+
 export async function saveClosing(c: DailyClosing): Promise<void> {
   const { db, cipher } = await getStorage();
   const sealed = await cipher.seal(ctx.closing(c.businessDate), c);
@@ -196,6 +251,16 @@ async function insertSale(txn: SQLiteDatabase, s: Sale, sealed: string): Promise
     s.id,
     s.businessDate,
     s.createdAt,
+    sealed,
+  );
+}
+
+async function insertReception(txn: SQLiteDatabase, r: Reception, sealed: string): Promise<void> {
+  await txn.runAsync(
+    'INSERT OR IGNORE INTO receptions (id, business_date, created_at, payload) VALUES (?, ?, ?, ?);',
+    r.id,
+    r.businessDate,
+    r.createdAt,
     sealed,
   );
 }
@@ -271,6 +336,8 @@ export async function applyRemoteChanges(changes: SyncChange[]): Promise<void> {
           return { c, payload: await cipher.seal(ctx.sale(c.id), c.data) };
         case 'closing':
           return { c, payload: await cipher.seal(ctx.closing(c.id), c.data) };
+        case 'reception':
+          return { c, payload: await cipher.seal(ctx.reception(c.id), c.data) };
       }
     }),
   );
@@ -288,6 +355,9 @@ export async function applyRemoteChanges(changes: SyncChange[]): Promise<void> {
           break;
         case 'closing':
           await upsertClosing(txn, c.data, payload);
+          break;
+        case 'reception':
+          await insertReception(txn, c.data, payload);
           break;
       }
     }

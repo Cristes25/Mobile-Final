@@ -3,7 +3,7 @@ import { Pressable, Switch, Text } from 'react-native';
 
 import { formatCordobas } from '../../domain/money';
 import type { Species } from '../../domain/types';
-import type { ProductosStackParams } from '../../navigation/types';
+import type { PedidoStackParams } from '../../navigation/types';
 import { useProductFormViewModel, useProductsViewModel } from '../../viewmodels/useProductsViewModel';
 import { Banner, Button, Card, Chips, EmptyView, Field, Label, Muted, Row, Screen, Title } from '../components';
 import { StateView } from '../components/StateView';
@@ -16,7 +16,7 @@ const SPECIES: { value: Species; label: string }[] = [
   { value: 'otro', label: 'Otro' },
 ];
 
-type ListProps = NativeStackScreenProps<ProductosStackParams, 'Products'>;
+type ListProps = NativeStackScreenProps<PedidoStackParams, 'Products'>;
 
 export function ProductsScreen({ navigation }: ListProps) {
   const vm = useProductsViewModel();
@@ -61,7 +61,7 @@ export function ProductsScreen({ navigation }: ListProps) {
   );
 }
 
-type FormProps = NativeStackScreenProps<ProductosStackParams, 'ProductForm'>;
+type FormProps = NativeStackScreenProps<PedidoStackParams, 'ProductForm'>;
 
 export function ProductFormScreen({ route, navigation }: FormProps) {
   const vm = useProductFormViewModel(route.params.id);

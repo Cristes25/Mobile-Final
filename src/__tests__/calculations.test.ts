@@ -1,4 +1,11 @@
-import { cashDifferenceCents, computeColdRoomStock, computeDailySummary, validateUnload } from '../domain/calculations';
+import {
+  cashDifferenceCents,
+  computeColdRoomStock,
+  computeDailySummary,
+  computeOrderSuggestion,
+  formatOrderMessage,
+  validateUnload,
+} from '../domain/calculations';
 import type { Movement, Product, Sale } from '../domain/types';
 
 const DAY = '2026-11-30';
@@ -98,5 +105,80 @@ describe('caja y existencias', () => {
     expect(stock.find((x) => x.productId === 'posta')?.coldRoomLb).toBe(30);
     expect(validateUnload(stock, 'posta', 31)).toMatch(/30.00 lb/);
     expect(validateUnload(stock, 'posta', 30)).toBeNull();
+  });
+});
+
+describe('recepción en caja', () => {
+  it('suma lo recibido, el faltante bodega→caja y las salidas sin confirmar', () => {
+    const s1 = mv({ id: 's1', pounds: 30 });
+    const s2 = mv({ id: 's2', pounds: 10, productId: 'chuleta', unitCostCents: 7000 });
+    const s3 = mv({ id: 's3', pounds: 5 });
+    const receptions = [
+      { id: 's1', movementId: 's1', productId: 'posta', receivedLb: 28.5, note: '', recordedBy: 'caja', businessDate: DAY, createdAt: '' },
+      { id: 's2', movementId: 's2', productId: 'chuleta', receivedLb: 10, note: '', recordedBy: 'caja', businessDate: DAY, createdAt: '' },
+    ];
+    const s = computeDailySummary(DAY, products, [s1, s2, s3], [], receptions);
+    expect(s.receivedLb).toBe(38.5);
+    expect(s.transferShortLb).toBe(1.5);
+    expect(s.pendingReceptions).toBe(1);
+    expect(s.products.find((p) => p.productId === 'posta')?.receivedLb).toBe(28.5);
+  });
+
+  it('sin recepciones todo queda pendiente y el faltante es 0', () => {
+    const s = computeDailySummary(DAY, products, [mv({ pounds: 3 }), mv({ kind: 'entrada', pounds: 50 })], []);
+    expect(s.pendingReceptions).toBe(1);
+    expect(s.transferShortLb).toBe(0);
+  });
+});
+
+describe('pedido sugerido', () => {
+  const TODAY = '2026-12-08';
+  const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'];
+
+  it('promedio de 7 días × días de cobertura − existencia, redondeado hacia arriba', () => {
+    // Posta: 10 lb/día durante 7 días; existencia 12 lb; cubrir 3 días → 30 − 12 = 18 lb
+    const sales = days.map((d) => sale({ businessDate: d, pounds: 10 }));
+    // Chuleta: 2.5 lb/día solo 2 días → 5 lb / 7 = 0.71 lb/día → 0.71 × 3 = 2.13 → 3 lb
+    sales.push(sale({ productId: 'chuleta', businessDate: '2026-12-06', pounds: 2.5 }));
+    sales.push(sale({ productId: 'chuleta', businessDate: '2026-12-07', pounds: 2.5 }));
+    // Las ventas de hoy no cuentan (el día está incompleto)
+    sales.push(sale({ businessDate: TODAY, pounds: 100 }));
+    const movements = [mv({ kind: 'entrada', pounds: 12, businessDate: '2026-12-01' })];
+
+    const o = computeOrderSuggestion(TODAY, products, movements, sales, { coverDays: 3, lookbackDays: 7 });
+    expect(o.fromDate).toBe('2026-12-01');
+    expect(o.toDate).toBe('2026-12-07');
+    expect(o.daysWithData).toBe(7);
+    const posta = o.lines.find((l) => l.productId === 'posta')!;
+    expect(posta.avgDailyLb).toBe(10);
+    expect(posta.suggestedLb).toBe(18);
+    expect(posta.estimatedCostCents).toBe(18 * 9000);
+    expect(o.lines.find((l) => l.productId === 'chuleta')!.suggestedLb).toBe(3);
+    expect(o.totalLb).toBe(21);
+  });
+
+  it('no sugiere pedir si hay suficiente en el cuarto frío, ni cortes inactivos', () => {
+    const inactive = { ...products[1], active: false };
+    const o = computeOrderSuggestion(
+      TODAY,
+      [products[0], inactive],
+      [mv({ kind: 'entrada', pounds: 500, businessDate: '2026-12-01' })],
+      days.map((d) => sale({ businessDate: d, pounds: 10 })),
+    );
+    expect(o.lines).toHaveLength(1);
+    expect(o.lines[0].suggestedLb).toBe(0);
+  });
+
+  it('arma el mensaje para WhatsApp sin costos y sin cortes en 0', () => {
+    const msg = formatOrderMessage(
+      [
+        { productName: 'Posta de res', pounds: 18 },
+        { productName: 'Chuleta de cerdo', pounds: 0 },
+      ],
+      'entrega el jueves',
+    );
+    expect(msg).toBe('Pedido de carne (entrega el jueves):\n• Posta de res: 18 lb\nTotal: 18 lb');
+    expect(msg).not.toMatch(/C\$/);
+    expect(formatOrderMessage([], '')).toBe('');
   });
 });

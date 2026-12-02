@@ -11,10 +11,10 @@
 | Ingeniería inversa del binario | JS compilado a bytecode Hermes (`.hbc`); R8/ProGuard y shrink de recursos en release; no hay secretos que extraer. | `app.json` (expo-build-properties) |
 | Tráfico interceptado | Builds *release*: Android 9+ bloquea HTTP en claro por defecto (React Native solo lo habilita en *debug*) y iOS ATS con `NSAllowsArbitraryLoads: false`. El servidor de producción va detrás de HTTPS. | `app.json` |
 | Fuerza bruta de PIN | scrypt con sal por usuario; 5 fallos → bloqueo de 5 min por usuario+IP; comparación en tiempo constante; mismo tiempo de respuesta si el usuario no existe. | `server/src/auth.js`, `server.js` |
-| Suplantación / escalada de rol | El servidor fija `recordedBy`/`closedBy` desde el token. Permisos por rol: bodega solo sube movimientos, caja solo ventas; bodega y caja **no pueden bajar** cierres ni ganancias. | `server/src/validate.js` |
+| Suplantación / escalada de rol | El servidor fija `recordedBy`/`closedBy` desde el token. Permisos por rol: bodega solo sube movimientos; caja solo ventas y recepciones; bodega y caja **no pueden bajar** cierres ni ganancias. Una recepción solo se acepta si coincide con una salida real (mismo corte y día). | `server/src/validate.js`, `server/src/server.js` |
 | Datos maliciosos desde el servidor | La app valida cada cambio recibido antes de escribirlo. | `src/data/sync/validation.ts` |
 | Fotos con ubicación | `exif: false`; sin permiso de galería; las fotos no salen del teléfono. | `src/hardware/camera.ts` |
-| Mirar ganancias en un teléfono prestado | Costos y ganancias detrás de biometría; se re-bloquea al pasar a segundo plano. | `OwnerLockProvider.tsx` |
+| Mirar ganancias en un teléfono prestado | Cierre y Pedido (costos y ganancias) detrás de biometría; se re-bloquea al pasar a segundo plano. El pedido que se comparte por WhatsApp no incluye precios ni costos. | `OwnerLockProvider.tsx`, `formatOrderMessage` |
 | Permisos excesivos | `RECORD_AUDIO`, almacenamiento externo y `SYSTEM_ALERT_WINDOW` bloqueados. | `app.json` |
 | Errores que filtran información | El servidor nunca devuelve stack traces; la app muestra mensajes genéricos. | `server.js`, `apiClient.ts` |
 

@@ -60,6 +60,22 @@ export function MovementsScreen({ navigation }: ListProps) {
                       {m.coldRoom} · {new Date(m.createdAt).toLocaleTimeString()} · {m.recordedBy}
                       {m.note ? ` · ${m.note}` : ''}
                     </Muted>
+                    {m.kind === 'salida' ? (
+                      m.reception ? (
+                        <Text
+                          style={{
+                            fontWeight: '600',
+                            color: m.reception.receivedLb === m.pounds ? colors.success : colors.warning,
+                          }}
+                        >
+                          {m.reception.receivedLb === m.pounds
+                            ? `✓ Caja recibió completo (${m.reception.recordedBy})`
+                            : `⚠ Caja recibió ${formatPounds(m.reception.receivedLb)} (${m.reception.recordedBy})`}
+                        </Text>
+                      ) : (
+                        <Text style={{ color: colors.muted, fontWeight: '600' }}>⏳ Pendiente de confirmar en caja</Text>
+                      )
+                    ) : null}
                   </Card>
                 </Pressable>
               ))

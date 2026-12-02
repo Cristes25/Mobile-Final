@@ -2,13 +2,17 @@
  * Cálculos del cierre del día: lo que antes se sumaba a mano con el cuaderno.
  * Funciones puras → fáciles de probar (ver src/__tests__/calculations.test.ts).
  */
-import { amountCents, roundLb } from './money';
+import { amountCents, roundLb, shiftDate } from './money';
 import type {
   DailySummary,
   Movement,
+  OrderLine,
+  OrderSettings,
+  OrderSuggestion,
   PaymentMethod,
   Product,
   ProductDaySummary,
+  Reception,
   Sale,
   StockLine,
 } from './types';
@@ -18,9 +22,11 @@ export function computeDailySummary(
   products: Product[],
   movements: Movement[],
   sales: Sale[],
+  receptions: Reception[] = [],
 ): DailySummary {
   const dayMovements = movements.filter((m) => m.businessDate === businessDate);
   const daySales = sales.filter((s) => s.businessDate === businessDate);
+  const receptionByMovement = new Map(receptions.map((r) => [r.movementId, r]));
 
   const names = new Map(products.map((p) => [p.id, p.name]));
   const lines = new Map<string, ProductDaySummary>();
@@ -31,6 +37,7 @@ export function computeDailySummary(
         productId,
         productName: names.get(productId) ?? 'Producto eliminado',
         unloadedLb: 0,
+        receivedLb: 0,
         soldLb: 0,
         differenceLb: 0,
         salesCents: 0,
@@ -44,13 +51,23 @@ export function computeDailySummary(
 
   let receivedCostCents = 0;
   let unloadedCostCents = 0;
+  let transferShortLb = 0;
+  let pendingReceptions = 0;
   for (const m of dayMovements) {
     const cost = amountCents(m.pounds, m.unitCostCents);
     if (m.kind === 'entrada') {
       receivedCostCents += cost;
     } else {
-      lineFor(m.productId).unloadedLb += m.pounds;
+      const line = lineFor(m.productId);
+      line.unloadedLb += m.pounds;
       unloadedCostCents += cost;
+      const reception = receptionByMovement.get(m.id);
+      if (reception) {
+        line.receivedLb += reception.receivedLb;
+        transferShortLb += m.pounds - reception.receivedLb;
+      } else {
+        pendingReceptions += 1;
+      }
     }
   }
 
@@ -78,6 +95,7 @@ export function computeDailySummary(
   const productLines = [...lines.values()]
     .map((l) => {
       const unloadedLb = roundLb(l.unloadedLb);
+      const receivedLb = roundLb(l.receivedLb);
       const soldLb = roundLb(l.soldLb);
       const differenceLb = roundLb(unloadedLb - soldLb);
       if (differenceLb > 0 && unloadedLb > 0) {
@@ -88,6 +106,7 @@ export function computeDailySummary(
       return {
         ...l,
         unloadedLb,
+        receivedLb,
         soldLb,
         differenceLb,
         profitCents: l.salesCents - l.costOfSalesCents,
@@ -115,6 +134,9 @@ export function computeDailySummary(
     leftoverCostCents,
     saleCount: daySales.length,
     movementCount: dayMovements.length,
+    receivedLb: roundLb(productLines.reduce((s, l) => s + l.receivedLb, 0)),
+    transferShortLb: roundLb(transferShortLb),
+    pendingReceptions,
   };
 }
 
@@ -144,4 +166,82 @@ export function validateUnload(stock: StockLine[], productId: string, pounds: nu
     return `Solo hay ${available.toFixed(2)} lb en el cuarto frío.`;
   }
   return null;
+}
+
+/** Diferencia de recepción: descargado − recibido. Positivo = llegó menos al mostrador. */
+export function receptionDifferenceLb(movement: Movement, receivedLb: number): number {
+  return roundLb(movement.pounds - receivedLb);
+}
+
+export const DEFAULT_ORDER_SETTINGS: OrderSettings = { coverDays: 3, lookbackDays: 7 };
+
+/**
+ * Pedido sugerido a los mataderos, por corte:
+ *   promedio diario vendido (últimos `lookbackDays` días completos, sin contar hoy)
+ *   × `coverDays` − existencia en el cuarto frío, redondeado hacia arriba a libra entera.
+ *
+ * El promedio divide entre TODOS los días del periodo (un día sin ventas cuenta como 0),
+ * para no inflar el pedido cuando hubo días cerrados.
+ */
+export function computeOrderSuggestion(
+  today: string,
+  products: Product[],
+  movements: Movement[],
+  sales: Sale[],
+  settings: OrderSettings = DEFAULT_ORDER_SETTINGS,
+): OrderSuggestion {
+  const lookback = Math.max(1, Math.round(settings.lookbackDays));
+  const cover = Math.max(0, settings.coverDays);
+  const toDate = shiftDate(today, -1);
+  const fromDate = shiftDate(today, -lookback);
+
+  const soldByProduct = new Map<string, number>();
+  const daysWithSales = new Set<string>();
+  for (const s of sales) {
+    if (s.businessDate < fromDate || s.businessDate > toDate) continue;
+    soldByProduct.set(s.productId, (soldByProduct.get(s.productId) ?? 0) + s.pounds);
+    daysWithSales.add(s.businessDate);
+  }
+
+  const stock = new Map(computeColdRoomStock(products, movements).map((l) => [l.productId, l.coldRoomLb]));
+
+  const lines: OrderLine[] = products
+    .filter((p) => p.active)
+    .map((p) => {
+      const avgDailyLb = roundLb((soldByProduct.get(p.id) ?? 0) / lookback);
+      const coldRoomLb = stock.get(p.id) ?? 0;
+      const needed = avgDailyLb * cover - Math.max(0, coldRoomLb);
+      const suggestedLb = needed > 0 ? Math.ceil(needed - 1e-9) : 0;
+      return {
+        productId: p.id,
+        productName: p.name,
+        avgDailyLb,
+        coldRoomLb,
+        suggestedLb,
+        estimatedCostCents: amountCents(suggestedLb, p.costPerLbCents),
+      };
+    })
+    .sort((a, b) => b.suggestedLb - a.suggestedLb || a.productName.localeCompare(b.productName));
+
+  return {
+    settings: { coverDays: cover, lookbackDays: lookback },
+    fromDate,
+    toDate,
+    daysWithData: daysWithSales.size,
+    lines,
+    totalLb: lines.reduce((s, l) => s + l.suggestedLb, 0),
+    totalCostCents: lines.reduce((s, l) => s + l.estimatedCostCents, 0),
+  };
+}
+
+/** Texto del pedido para enviarlo por WhatsApp al matadero (sin costos). */
+export function formatOrderMessage(
+  lines: { productName: string; pounds: number }[],
+  deliveryNote: string,
+): string {
+  const items = lines.filter((l) => l.pounds > 0);
+  if (items.length === 0) return '';
+  const body = items.map((l) => `• ${l.productName}: ${l.pounds} lb`).join('\n');
+  const total = items.reduce((s, l) => s + l.pounds, 0);
+  return `Pedido de carne${deliveryNote ? ` (${deliveryNote})` : ''}:\n${body}\nTotal: ${total} lb`;
 }

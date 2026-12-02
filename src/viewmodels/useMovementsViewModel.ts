@@ -16,11 +16,20 @@ export const COLD_ROOMS = ['Cuarto frío 1', 'Cuarto frío 2'] as const;
 export function useMovementsViewModel() {
   const today = businessDateOf();
   const { state, reload } = useLocalQuery(async () => {
-    const [products, movements] = await Promise.all([repo.listProducts(), repo.listMovementsLight()]);
+    const [products, movements, receptions] = await Promise.all([
+      repo.listProducts(),
+      repo.listMovementsLight(),
+      repo.listReceptions(today),
+    ]);
     const names = new Map(products.map((p) => [p.id, p.name]));
+    const received = new Map(receptions.map((r) => [r.movementId, r]));
     const todays = movements.filter((m) => m.businessDate === today);
     return {
-      movements: todays.map((m) => ({ ...m, productName: names.get(m.productId) ?? '—' })),
+      movements: todays.map((m) => ({
+        ...m,
+        productName: names.get(m.productId) ?? '—',
+        reception: received.get(m.id) ?? null,
+      })),
       stock: computeColdRoomStock(products, movements),
       unloadedLb: todays.filter((m) => m.kind === 'salida').reduce((s, m) => s + m.pounds, 0),
       receivedLb: todays.filter((m) => m.kind === 'entrada').reduce((s, m) => s + m.pounds, 0),

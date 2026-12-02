@@ -44,6 +44,23 @@ export interface Movement {
   createdAt: string; // ISO
 }
 
+/**
+ * Recepción: caja confirma cuántas libras de una salida de bodega llegaron
+ * realmente al mostrador. Una por salida (id = id de la salida).
+ */
+export interface Reception {
+  id: string;
+  movementId: string;
+  productId: string;
+  /** Libras que caja recibió (puede ser 0 si no llegó nada). */
+  receivedLb: number;
+  note: string;
+  recordedBy: string;
+  /** Mismo día de negocio que la salida que confirma. */
+  businessDate: string;
+  createdAt: string;
+}
+
 export type PaymentMethod = 'efectivo' | 'transferencia' | 'credito';
 
 export interface Sale {
@@ -75,6 +92,8 @@ export interface ProductDaySummary {
   productName: string;
   /** Libras descargadas del cuarto frío ese día. */
   unloadedLb: number;
+  /** Libras que caja confirmó haber recibido. */
+  receivedLb: number;
   /** Libras vendidas ese día. */
   soldLb: number;
   /** unloadedLb - soldLb: lo que quedó en mostrador o se perdió (merma). */
@@ -102,6 +121,41 @@ export interface DailySummary {
   leftoverCostCents: number;
   saleCount: number;
   movementCount: number;
+  /** Libras que caja confirmó haber recibido. */
+  receivedLb: number;
+  /** Faltante entre bodega y caja: descargado − recibido (solo salidas confirmadas). */
+  transferShortLb: number;
+  /** Salidas de bodega que caja todavía no confirma. */
+  pendingReceptions: number;
+}
+
+/** Configuración del pedido a los mataderos (la define el dueño). */
+export interface OrderSettings {
+  /** Cuántos días debe durar el pedido (hasta la próxima entrega). */
+  coverDays: number;
+  /** Días de historial para calcular el promedio de venta. */
+  lookbackDays: number;
+}
+
+export interface OrderLine {
+  productId: string;
+  productName: string;
+  /** Promedio de libras vendidas por día en el periodo. */
+  avgDailyLb: number;
+  coldRoomLb: number;
+  /** Libras sugeridas a pedir (redondeadas hacia arriba a libra entera). */
+  suggestedLb: number;
+  estimatedCostCents: number;
+}
+
+export interface OrderSuggestion {
+  settings: OrderSettings;
+  fromDate: string;
+  toDate: string;
+  daysWithData: number;
+  lines: OrderLine[];
+  totalLb: number;
+  totalCostCents: number;
 }
 
 export interface StockLine {

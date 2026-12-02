@@ -20,15 +20,16 @@ export function useDashboardViewModel() {
   }, [lock]);
 
   const { state, reload } = useLocalQuery(async () => {
-    const [products, movements, sales, closing, protection] = await Promise.all([
+    const [products, movements, sales, closing, protection, receptions] = await Promise.all([
       repo.listProducts(),
       repo.listMovementsLight(),
       repo.listSales(today),
       repo.getClosing(today),
       getStorageProtection(),
+      repo.listReceptions(today),
     ]);
     return {
-      summary: computeDailySummary(today, products, movements, sales),
+      summary: computeDailySummary(today, products, movements, sales, receptions),
       stock: computeColdRoomStock(products, movements),
       closed: closing !== null,
       productCount: products.length,

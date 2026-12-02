@@ -61,6 +61,19 @@ export function isValidChange(raw: unknown): raw is SyncChange {
         !!d.summary &&
         typeof d.summary === 'object'
       );
+    case 'reception':
+      return (
+        d.id === c.id &&
+        d.movementId === c.id &&
+        isStr(d.productId) &&
+        typeof d.receivedLb === 'number' &&
+        Number.isFinite(d.receivedLb) &&
+        d.receivedLb >= 0 &&
+        isStr(d.note) &&
+        isStr(d.recordedBy) &&
+        isDate(d.businessDate) &&
+        isStr(d.createdAt)
+      );
     default:
       return false;
   }

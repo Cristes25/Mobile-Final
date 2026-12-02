@@ -26,13 +26,22 @@ export function DashboardScreen() {
         {(d) => (
           <>
             {d.closed ? <Banner tone="success">El día de hoy ya fue cerrado.</Banner> : null}
+            {d.summary.pendingReceptions > 0 && vm.session.role !== 'bodega' ? (
+              <Banner tone="warning">
+                Hay {d.summary.pendingReceptions} salida{d.summary.pendingReceptions === 1 ? '' : 's'} de bodega sin confirmar en caja.
+              </Banner>
+            ) : null}
             {d.productCount === 0 ? (
-              <Banner tone="info">Primero agrega tus cortes en la pestaña “Productos”.</Banner>
+              <Banner tone="info">Primero el dueño agrega los cortes en Pedido → “Productos y precios”.</Banner>
             ) : null}
 
             <Card>
               <Label>Cuarto frío → mostrador</Label>
               <StatRow label="Libras descargadas hoy" value={formatPounds(d.summary.unloadedLb)} />
+              <StatRow label="Confirmadas por caja" value={formatPounds(d.summary.receivedLb)} />
+              {d.summary.transferShortLb > 0 ? (
+                <StatRow label="Faltante bodega → caja" value={formatPounds(d.summary.transferShortLb)} tone="danger" />
+              ) : null}
               <StatRow label="Libras vendidas hoy" value={formatPounds(d.summary.soldLb)} />
               <StatRow
                 label="Diferencia (sobrante / merma)"

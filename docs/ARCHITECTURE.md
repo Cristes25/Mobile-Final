@@ -38,12 +38,32 @@ flowchart TD
   Login -- usuario+PIN / solo este teléfono --> Tabs
   Tabs --> Inicio
   Tabs --> Bodega --> MovementForm & MovementDetail
+  Tabs --> Recibir --> ReceptionForm
   Tabs --> Ventas --> SaleForm
   Tabs --> Cierre{{"Cierre (biometría)"}}
-  Tabs --> Productos --> ProductForm
+  Tabs --> Pedido{{"Pedido (biometría)"}} --> Products --> ProductForm
 ```
 
-Pestañas por rol: **dueño** ve todas · **bodega**: Inicio + Bodega · **caja**: Inicio + Ventas.
+Pestañas por rol: **bodega**: Inicio + Bodega · **caja**: Inicio + Recibir + Ventas ·
+**dueño**: Inicio + Bodega + Ventas + Cierre + Pedido. En modo "solo este teléfono" el dueño también ve Recibir.
+
+## Flujo de la carne
+```mermaid
+flowchart LR
+  M[Matadero] -- Entrada --> CF[(Cuarto frío)]
+  CF -- "Salida (bodega anota)" --> T{{Traslado}}
+  T -- "Recepción (caja confirma libras)" --> MO[Mostrador]
+  MO -- Venta --> C[Cliente]
+  CF -. existencia .-> P[Pedido sugerido]
+  MO -. ventas 7 días .-> P
+  P -- WhatsApp --> M
+```
+- **Faltante bodega → caja** = libras de la salida − libras confirmadas por caja. Si hay diferencia,
+  caja debe escribir una nota. Cada salida se confirma una sola vez (registro inmutable).
+- **Pedido sugerido** por corte = promedio diario vendido en los últimos 7 días completos
+  (sin contar hoy; los días sin ventas cuentan como 0) × días que debe durar el pedido − existencia
+  en el cuarto frío, redondeado hacia arriba. El dueño ajusta las cantidades y lo comparte;
+  el mensaje no lleva precios ni costos.
 
 ## Máquina de estados de pantalla
 

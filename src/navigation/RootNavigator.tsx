@@ -4,10 +4,14 @@
  *   Root ─┬─ (loading)   Splash
  *         ├─ (signedOut) Login
  *         └─ (signedIn)  Tabs ─┬─ Inicio
- *                              ├─ Bodega    ─ Movements → MovementForm | MovementDetail
- *                              ├─ Ventas    ─ Sales → SaleForm
- *                              ├─ Cierre    (biometría)
- *                              └─ Productos ─ Products → ProductForm
+ *                              ├─ Bodega  ─ Movements → MovementForm | MovementDetail
+ *                              ├─ Recibir ─ Receptions → ReceptionForm
+ *                              ├─ Ventas  ─ Sales → SaleForm
+ *                              ├─ Cierre  (biometría)
+ *                              └─ Pedido  ─ Order (biometría) → Products → ProductForm
+ *
+ *   bodega: Inicio, Bodega · caja: Inicio, Recibir, Ventas
+ *   dueño:  Inicio, Bodega, Ventas, Cierre, Pedido (revisa el libro y decide cuánto pedir)
  *
  * Las pestañas visibles dependen del rol. NO se configura `linking`: la app no
  * acepta deep links, así que no hay superficie de ataque por intents/URLs.
@@ -27,15 +31,18 @@ import { MovementDetailScreen, MovementFormScreen, MovementsScreen } from '../ui
 import { ClosingScreen } from '../ui/screens/ClosingScreen';
 import { DashboardScreen } from '../ui/screens/DashboardScreen';
 import { LoginScreen } from '../ui/screens/LoginScreen';
+import { OrderScreen } from '../ui/screens/PedidoScreen';
 import { ProductFormScreen, ProductsScreen } from '../ui/screens/ProductosScreens';
+import { ReceptionFormScreen, ReceptionsScreen } from '../ui/screens/RecepcionScreens';
 import { SaleFormScreen, SalesScreen } from '../ui/screens/VentasScreens';
 import { colors } from '../ui/theme';
-import type { BodegaStackParams, ProductosStackParams, TabParams, VentasStackParams } from './types';
+import type { BodegaStackParams, PedidoStackParams, RecibirStackParams, TabParams, VentasStackParams } from './types';
 
 const Tab = createBottomTabNavigator<TabParams>();
 const BodegaStack = createNativeStackNavigator<BodegaStackParams>();
 const VentasStack = createNativeStackNavigator<VentasStackParams>();
-const ProductosStack = createNativeStackNavigator<ProductosStackParams>();
+const RecibirStack = createNativeStackNavigator<RecibirStackParams>();
+const PedidoStack = createNativeStackNavigator<PedidoStackParams>();
 
 const stackOptions = {
   headerTintColor: colors.primary,
@@ -61,31 +68,44 @@ function VentasNavigator() {
   );
 }
 
-function ProductosNavigator() {
+function RecibirNavigator() {
   return (
-    <ProductosStack.Navigator screenOptions={stackOptions}>
-      <ProductosStack.Screen name="Products" component={ProductsScreen} options={{ title: 'Productos' }} />
-      <ProductosStack.Screen name="ProductForm" component={ProductFormScreen} options={{ title: 'Corte' }} />
-    </ProductosStack.Navigator>
+    <RecibirStack.Navigator screenOptions={stackOptions}>
+      <RecibirStack.Screen name="Receptions" component={ReceptionsScreen} options={{ title: 'Recibir' }} />
+      <RecibirStack.Screen name="ReceptionForm" component={ReceptionFormScreen} options={{ title: 'Confirmar recepción' }} />
+    </RecibirStack.Navigator>
+  );
+}
+
+function PedidoNavigator() {
+  return (
+    <PedidoStack.Navigator screenOptions={stackOptions}>
+      <PedidoStack.Screen name="Order" component={OrderScreen} options={{ title: 'Pedido' }} />
+      <PedidoStack.Screen name="Products" component={ProductsScreen} options={{ title: 'Productos y precios' }} />
+      <PedidoStack.Screen name="ProductForm" component={ProductFormScreen} options={{ title: 'Corte' }} />
+    </PedidoStack.Navigator>
   );
 }
 
 const TAB_ICONS: Record<keyof TabParams, string> = {
   Inicio: '🏠',
   Bodega: '❄️',
+  Recibir: '📦',
   Ventas: '💵',
   Cierre: '📒',
-  Productos: '🥩',
+  Pedido: '🚚',
 };
 
 const TABS_BY_ROLE: Record<Role, (keyof TabParams)[]> = {
-  dueno: ['Inicio', 'Bodega', 'Ventas', 'Cierre', 'Productos'],
+  dueno: ['Inicio', 'Bodega', 'Ventas', 'Cierre', 'Pedido'],
   bodega: ['Inicio', 'Bodega'],
-  caja: ['Inicio', 'Ventas'],
+  caja: ['Inicio', 'Recibir', 'Ventas'],
 };
 
-function MainTabs({ role }: { role: Role }) {
+function MainTabs({ role, localOnly }: { role: Role; localOnly: boolean }) {
   const allowed = new Set(TABS_BY_ROLE[role]);
+  // Un solo teléfono para todo el negocio: también hace falta confirmar recepciones.
+  if (localOnly) allowed.add('Recibir');
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -99,9 +119,10 @@ function MainTabs({ role }: { role: Role }) {
     >
       <Tab.Screen name="Inicio" component={DashboardScreen} />
       {allowed.has('Bodega') ? <Tab.Screen name="Bodega" component={BodegaNavigator} /> : null}
+      {allowed.has('Recibir') ? <Tab.Screen name="Recibir" component={RecibirNavigator} /> : null}
       {allowed.has('Ventas') ? <Tab.Screen name="Ventas" component={VentasNavigator} /> : null}
       {allowed.has('Cierre') ? <Tab.Screen name="Cierre" component={ClosingScreen} options={{ title: 'Cierre del día' }} /> : null}
-      {allowed.has('Productos') ? <Tab.Screen name="Productos" component={ProductosNavigator} /> : null}
+      {allowed.has('Pedido') ? <Tab.Screen name="Pedido" component={PedidoNavigator} /> : null}
     </Tab.Navigator>
   );
 }
@@ -121,7 +142,7 @@ export function RootNavigator() {
         // key = usuario: al cambiar de sesión se desmonta TODO (providers, timers, listeners).
         <SyncProvider key={state.session.username} enabled={!state.session.localOnly && apiBaseUrl() !== null}>
           <OwnerLockProvider>
-            <MainTabs role={state.session.role} />
+            <MainTabs role={state.session.role} localOnly={state.session.localOnly} />
           </OwnerLockProvider>
         </SyncProvider>
       )}

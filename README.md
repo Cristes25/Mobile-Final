@@ -9,9 +9,14 @@ Proyecto final COP3655 — offline-first, MVVM, SQLite cifrado, KeyStore/Keychai
 | Quién | Antes (cuaderno) | Ahora (app) |
 |---|---|---|
 | Bodega | Anota lo que descarga del cuarto frío | **Bodega → + Salida**: producto, libras, cuarto frío, foto de la hoja |
-| Bodega | Anota lo que llega del proveedor | **Bodega → + Entrada**: libras y costo, foto de la factura |
+| Bodega | Anota lo que llega del matadero | **Bodega → + Entrada**: libras y costo, foto de la factura |
+| Caja | Recibe la carne en el mostrador | **Recibir**: confirma cuántas libras llegaron de cada salida; si no cuadra, anota por qué |
 | Caja | Cobra | **Ventas → + Nueva venta**: libras, precio, efectivo/transferencia/crédito |
-| Dueño | Suma todo a mano en la noche | **Cierre** (con huella): venta, costo, ganancia, margen, sobrante/merma por corte y cuadre de caja |
+| Dueño | Suma todo a mano en la noche | **Cierre** (con huella): venta, costo, ganancia, margen, faltante bodega→caja, sobrante por corte y cuadre de caja |
+| Dueño | Calcula a ojo cuánto pedir | **Pedido** (con huella): sugerencia por corte según lo vendido en 7 días y lo que queda en el cuarto frío; se ajusta y se manda por WhatsApp |
+
+Pestañas por rol: **bodega** → Inicio, Bodega · **caja** → Inicio, Recibir, Ventas ·
+**dueño** → Inicio, Bodega, Ventas, Cierre, Pedido (Productos y precios está dentro de Pedido).
 
 Funciona **sin internet**: todo se guarda cifrado en el teléfono y se sincroniza solo cuando vuelve la red.
 Puede usarse en un solo teléfono (sin servidor) o en varios (bodega, caja, dueño) con el servidor de `server/`.

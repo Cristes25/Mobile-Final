@@ -1,19 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { cashDifferenceCents, computeDailySummary } from '../domain/calculations';
-import { businessDateOf, parseCordobasToCents } from '../domain/money';
+import { businessDateOf, parseCordobasToCents, shiftDate } from '../domain/money';
 import type { DailyClosing } from '../domain/types';
 import * as repo from '../data/repositories/localRepository';
 import { useOwnerLock } from './OwnerLockProvider';
 import type { SubmitState } from './screenState';
 import { useSignedInSession } from './SessionProvider';
 import { useLocalQuery } from './useLocalQuery';
-
-function shiftDate(date: string, days: number): string {
-  const d = new Date(`${date}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 /**
  * Cierre del día: reemplaza la suma a mano del cuaderno.
@@ -37,13 +31,14 @@ export function useClosingViewModel() {
   }, []);
 
   const { state } = useLocalQuery(async () => {
-    const [products, movements, sales, closing] = await Promise.all([
+    const [products, movements, sales, closing, receptions] = await Promise.all([
       repo.listProducts(),
       repo.listMovementsLight(),
       repo.listSales(date),
       repo.getClosing(date),
+      repo.listReceptions(date),
     ]);
-    return { live: computeDailySummary(date, products, movements, sales), closing };
+    return { live: computeDailySummary(date, products, movements, sales, receptions), closing };
   }, [date]);
 
   // Al cambiar de día, limpiar el formulario.

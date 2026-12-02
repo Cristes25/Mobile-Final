@@ -11,7 +11,14 @@ export type VentasStackParams = {
   SaleForm: undefined;
 };
 
-export type ProductosStackParams = {
+export type RecibirStackParams = {
+  Receptions: undefined;
+  ReceptionForm: { movementId: string };
+};
+
+/** Pedido a mataderos + productos y precios (solo dueño). */
+export type PedidoStackParams = {
+  Order: undefined;
   Products: undefined;
   ProductForm: { id: string | null };
 };
@@ -19,7 +26,8 @@ export type ProductosStackParams = {
 export type TabParams = {
   Inicio: undefined;
   Bodega: undefined;
+  Recibir: undefined;
   Ventas: undefined;
   Cierre: undefined;
-  Productos: undefined;
+  Pedido: undefined;
 };
