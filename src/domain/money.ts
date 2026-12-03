@@ -68,3 +68,47 @@ function parseDecimal(input: string): number | null {
   const n = Number(normalized);
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
+
+// ---------- Fechas y horas legibles (español, hora de Nicaragua) ----------
+// Sin Intl: el resultado es igual en todos los teléfonos y en las pruebas.
+
+const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MONTHS = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
+/** "2026-12-03" → "jueves 3 de diciembre". */
+export function formatLongDate(businessDate: string): string {
+  const d = new Date(`${businessDate}T12:00:00Z`);
+  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} de ${MONTHS[d.getUTCMonth()]}`;
+}
+
+/** "2026-12-03" → "3 dic". */
+export function formatShortDate(businessDate: string): string {
+  const d = new Date(`${businessDate}T12:00:00Z`);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)}`;
+}
+
+/** ISO → "10:40 a. m." en hora de Nicaragua. */
+export function formatTime(iso: string): string {
+  const d = new Date(new Date(iso).getTime() + NICARAGUA_UTC_OFFSET_HOURS * 3600_000);
+  if (Number.isNaN(d.getTime())) return '';
+  const h = d.getUTCHours();
+  const m = String(d.getUTCMinutes()).padStart(2, '0');
+  // Espacios no separables: la hora nunca se parte en dos líneas.
+  return `${h % 12 === 0 ? 12 : h % 12}:${m}\u00a0${h < 12 ? 'a.\u00a0m.' : 'p.\u00a0m.'}`;
+}
+
+/** Saludo según la hora de Nicaragua. */
+export function greetingFor(date: Date = new Date()): string {
+  const h = new Date(date.getTime() + NICARAGUA_UTC_OFFSET_HOURS * 3600_000).getUTCHours();
+  if (h < 12) return 'Buenos días';
+  if (h < 18) return 'Buenas tardes';
+  return 'Buenas noches';
+}
+
+/** "jueves 3 de diciembre" → "Jueves 3 de diciembre" (inicio de oración). */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

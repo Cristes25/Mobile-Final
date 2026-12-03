@@ -18,12 +18,17 @@ Estas reglas son obligatorias para cualquier código generado por IA en este pro
 - Colores, espaciados, tipografía, radios, sombras y tiempos SOLO desde `src/ui/theme/`
   (`colors`, `spacing`, `type`, `radius`, `shadows`, `motion`). En pantallas PROHIBIDO: hex,
   `fontSize`, `fontWeight`, `borderRadius` numérico, `<Text>` crudo (usar `<AppText variant>`).
+- Estilo "libro contable": papel crema, tinta vino, detalles dorados. Fraunces (serif) para cifras
+  y títulos, Inter para la interfaz — vía variantes de `type`, nunca `fontFamily` en pantallas.
+  La cifra principal de cada pantalla va en `<HeroCard>`; montos en filas con `<StatRow>` (línea guía).
+- Fechas y horas SOLO con `formatLongDate` / `formatShortDate` / `formatTime` (español, hora de Nicaragua).
 - Íconos con `<Icon name>` (registro `src/ui/icons.ts`: SF Symbols / Material). Nada de emojis en la UI.
+- Revisar cambios visuales con la vista previa (`preview/README.md`) antes de darlos por terminados.
 - Títulos de pantalla en el header nativo (`headerLargeTitleEnabled` en raíces de pestaña), no dentro de la pantalla.
 - Filas de lista con `ListRow`; tarjetas tocables con `Card onPress` (feedback de presión incluido).
 - Animación: solo transform/opacity, ≤ 200 ms, sin animar cambios de pestaña. Vibración: solo de
   resultado, desde el ViewModel (`useSubmitState` → `src/hardware/haptics.ts`), nunca desde una vista.
-- Auditoría: `grep -rn "fontSize:\|fontWeight:" src/ui/screens src/ui/components` debe salir vacío.
+- Auditoría: `grep -rn "fontSize:\|fontWeight:\|fontFamily:" src/ui/screens src/ui/components` debe salir vacío.
 
 ## 2. RESILIENCE — try/catch + respaldo local
 - Toda llamada de red pasa por `src/data/remote/apiClient.ts`, que **nunca lanza**:

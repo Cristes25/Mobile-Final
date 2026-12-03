@@ -1,8 +1,8 @@
 import { View } from 'react-native';
 
-import { formatCordobas, formatPounds } from '../../domain/money';
+import { capitalize, formatCordobas, formatLongDate, formatPounds, formatTime } from '../../domain/money';
 import { useClosingViewModel } from '../../viewmodels/useClosingViewModel';
-import { AppText, Banner, Button, Card, Divider, Field, Label, Muted, Row, Screen, StatRow } from '../components';
+import { AppText, Banner, Button, Card, Divider, Field, HeroCard, HeroStat, Label, Muted, Row, Screen, StatRow } from '../components';
 import { LockedView } from '../components/LockedView';
 import { StateView } from '../components/StateView';
 import { spacing, toneColors } from '../theme';
@@ -23,10 +23,14 @@ export function ClosingScreen() {
 
   return (
     <Screen>
-      <AppText variant="title" selectable style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
-        {vm.date}
-        {vm.isToday ? ' · hoy' : ''}
+      <AppText variant="title" selectable style={{ textAlign: 'center' }}>
+        {capitalize(formatLongDate(vm.date))}
       </AppText>
+      {vm.isToday ? (
+        <AppText variant="overline" style={{ textAlign: 'center' }}>
+          Hoy
+        </AppText>
+      ) : null}
       <Row>
         <Button title="Día anterior" icon="chevronLeft" variant="ghost" onPress={vm.previousDay} />
         <Button title="Siguiente" icon="chevronRight" variant="ghost" onPress={vm.nextDay} disabled={vm.isToday} />
@@ -41,7 +45,7 @@ export function ClosingScreen() {
             <>
               {closing ? (
                 <Banner tone="success">
-                  Cerrado por {closing.closedBy} a las {new Date(closing.closedAt).toLocaleTimeString()}. Efectivo contado:{' '}
+                  Cerrado por {closing.closedBy} a las {formatTime(closing.closedAt)}. Efectivo contado:{' '}
                   {formatCordobas(closing.cashCountedCents)} (diferencia{' '}
                   {formatCordobas(closing.cashCountedCents - closing.summary.salesByMethod.efectivo)}).
                 </Banner>
@@ -50,25 +54,23 @@ export function ClosingScreen() {
                 <Banner tone="warning">Hubo movimientos después del cierre. Puedes volver a cerrar para actualizarlo.</Banner>
               ) : null}
 
-              <Card>
-                <Label>Ganancia bruta</Label>
-                <AppText
-                  variant="amountHero"
-                  selectable
-                  style={{ color: s.profitCents >= 0 ? toneColors.success.fg : toneColors.danger.fg }}
-                >
-                  {formatCordobas(s.profitCents)}
-                </AppText>
-                <AppText variant="subhead">Margen {s.marginPct === null ? '—' : `${s.marginPct}%`}</AppText>
-                <Divider />
-                <StatRow label="Venta" value={formatCordobas(s.salesCents)} />
-                <StatRow label="Costo de lo vendido" value={formatCordobas(s.costOfSalesCents)} />
-              </Card>
+              <HeroCard
+                label="Ganancia bruta"
+                value={formatCordobas(s.profitCents)}
+                valueTone={s.profitCents < 0 ? 'negative' : undefined}
+                caption={`Margen ${s.marginPct === null ? '—' : `${s.marginPct}%`}`}
+              >
+                <Row style={{ gap: spacing.lg }}>
+                  <HeroStat label="Venta" value={formatCordobas(s.salesCents)} />
+                  <HeroStat label="Costo de lo vendido" value={formatCordobas(s.costOfSalesCents)} />
+                </Row>
+              </HeroCard>
 
               <Card>
                 <Label>Cuarto frío</Label>
-                <StatRow label="Compras recibidas (costo)" value={formatCordobas(s.receivedCostCents)} />
-                <StatRow label="Bodega descargó" value={`${formatPounds(s.unloadedLb)} · ${formatCordobas(s.unloadedCostCents)}`} />
+                <StatRow label="Compras del día" value={formatCordobas(s.receivedCostCents)} />
+                <StatRow label="Bodega descargó" value={formatPounds(s.unloadedLb)} />
+                <StatRow label="Costo de lo descargado" value={formatCordobas(s.unloadedCostCents)} />
                 <StatRow label="Caja confirmó recibir" value={formatPounds(s.receivedLb ?? 0)} />
                 <StatRow
                   label="Faltante bodega → caja"
@@ -81,9 +83,10 @@ export function ClosingScreen() {
                   </Banner>
                 ) : null}
                 <StatRow label="Vendido" value={formatPounds(s.soldLb)} />
+                <StatRow label="Sobrante / merma" value={formatPounds(s.leftoverLb)} tone={s.leftoverLb > 0 ? 'warning' : undefined} />
                 <StatRow
-                  label="Sobrante / merma"
-                  value={`${formatPounds(s.leftoverLb)} · ${formatCordobas(s.leftoverCostCents)}`}
+                  label="Valor del sobrante"
+                  value={formatCordobas(s.leftoverCostCents)}
                   tone={s.leftoverLb > 0 ? 'warning' : undefined}
                 />
               </Card>

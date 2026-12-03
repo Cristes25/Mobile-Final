@@ -5,6 +5,8 @@ cierre del día** de una carnicería en Nicaragua que hoy lo hace en cuadernos.
 
 Proyecto final COP3655 — offline-first, MVVM, SQLite cifrado, KeyStore/Keychain, biometría y cámara.
 
+![Pantallas de Carnicería Control — estilo libro contable](docs/screenshots/libro-contable.png)
+
 ## Qué hace
 | Quién | Antes (cuaderno) | Ahora (app) |
 |---|---|---|
@@ -77,6 +79,12 @@ En el teléfono: abrir el enlace, descargar el APK y permitir "instalar apps des
 3. Volver a arrancar la app.
 
 Sin `EXPO_PUBLIC_API_URL`, la app arranca en modo **solo este teléfono**.
+
+## Vista previa de diseño (sin teléfono)
+```bash
+PREVIEW=1 npx expo start --web
+```
+Muestra las pantallas reales con datos de ejemplo. Detalles en [`preview/README.md`](preview/README.md).
 
 ## Pruebas
 ```bash

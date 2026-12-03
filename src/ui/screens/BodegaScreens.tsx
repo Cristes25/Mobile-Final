@@ -2,7 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useLayoutEffect } from 'react';
 import { Image, View } from 'react-native';
 
-import { formatCordobas, formatPounds } from '../../domain/money';
+import { formatCordobas, formatLongDate, formatPounds, formatShortDate, formatTime } from '../../domain/money';
 import type { BodegaStackParams } from '../../navigation/types';
 import { COLD_ROOMS, useMovementDetailViewModel, useMovementFormViewModel, useMovementsViewModel } from '../../viewmodels/useMovementsViewModel';
 import {
@@ -13,7 +13,9 @@ import {
   Chips,
   EmptyView,
   Field,
-  Icon,
+  HeroCard,
+  HeroStat,
+  IconBadge,
   Label,
   ListRow,
   Muted,
@@ -31,7 +33,7 @@ export function MovementsScreen({ navigation }: ListProps) {
   const vm = useMovementsViewModel();
   return (
     <Screen>
-      <AppText variant="subhead">Cuaderno de bodega · {vm.today}</AppText>
+      <AppText variant="subhead">Cuaderno de bodega · {formatLongDate(vm.today)}</AppText>
       <Button title="Salida a mostrador" icon="add" onPress={() => navigation.navigate('MovementForm', { kind: 'salida' })} />
       <Button
         title="Entrada al cuarto frío"
@@ -42,10 +44,12 @@ export function MovementsScreen({ navigation }: ListProps) {
       <StateView state={vm.state} onRetry={vm.reload}>
         {(d) => (
           <>
-            <Card>
-              <StatRow label="Descargado hoy (salidas)" value={formatPounds(d.unloadedLb)} strong />
-              <StatRow label="Recibido hoy (entradas)" value={formatPounds(d.receivedLb)} />
-            </Card>
+            <HeroCard label="Descargado hoy" value={formatPounds(d.unloadedLb)} caption="Salidas del cuarto frío al mostrador">
+              <Row style={{ gap: spacing.lg }}>
+                <HeroStat label="Entradas del matadero" value={formatPounds(d.receivedLb)} />
+                <HeroStat label="Movimientos" value={String(d.movements.length)} />
+              </Row>
+            </HeroCard>
             {d.movements.length === 0 ? (
               <EmptyView
                 icon="coldRoom"
@@ -58,18 +62,12 @@ export function MovementsScreen({ navigation }: ListProps) {
                   key={m.id}
                   title={m.productName}
                   value={formatPounds(m.pounds)}
-                  leading={
-                    <Icon
-                      name={m.kind === 'salida' ? 'coldRoom' : 'receive'}
-                      color={m.kind === 'salida' ? colors.primary : colors.success}
-                      size={18}
-                    />
-                  }
+                  leading={<IconBadge name={m.kind === 'salida' ? 'coldRoom' : 'receive'} tone={m.kind === 'salida' ? 'brand' : 'success'} />}
                   onPress={() => navigation.navigate('MovementDetail', { id: m.id })}
                   accessibilityHint="Ver detalle y foto"
                 >
                   <AppText variant="footnote">
-                    {m.kind === 'salida' ? 'Salida' : 'Entrada'} · {m.coldRoom} · {new Date(m.createdAt).toLocaleTimeString()} ·{' '}
+                    {m.kind === 'salida' ? 'Salida' : 'Entrada'} · {m.coldRoom} · {formatTime(m.createdAt)} ·{' '}
                     {m.recordedBy}
                     {m.note ? ` · ${m.note}` : ''}
                   </AppText>
@@ -233,7 +231,7 @@ export function MovementDetailScreen({ route, navigation }: DetailProps) {
                 <StatRow label="Libras" value={formatPounds(movement.pounds)} strong />
                 <StatRow label="Cuarto frío" value={movement.coldRoom} />
                 <StatRow label="Anotado por" value={movement.recordedBy} />
-                <StatRow label="Hora" value={new Date(movement.createdAt).toLocaleString()} />
+                <StatRow label="Hora" value={`${formatShortDate(movement.businessDate)} · ${formatTime(movement.createdAt)}`} />
                 {movement.note ? <Muted>Nota: {movement.note}</Muted> : null}
               </Card>
               {movement.photoBase64 ? (

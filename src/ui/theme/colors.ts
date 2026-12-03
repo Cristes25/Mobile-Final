@@ -1,39 +1,47 @@
 /**
- * Paleta de la marca. La app es solo modo claro (app.json → userInterfaceStyle: "light"):
- * se usa en mostradores con mucha luz. Por eso los colores son valores fijos, que además
- * se pueden usar dentro de estilos de Reanimated (los PlatformColor no).
+ * Paleta "libro contable": papel crema, tinta vino, detalles dorados.
+ * Modo claro fijo (app.json → userInterfaceStyle: "light"): se usa en mostradores con mucha luz.
+ * Valores fijos: también se pueden usar en estilos de Reanimated (los PlatformColor no).
  */
 export const colors = {
   // Marca
-  primary: '#9B1C1C', // rojo carnicería
-  primaryPressed: '#7A1414',
-  primarySoft: '#FBEAEA',
-  onPrimary: '#FFFFFF', // texto sobre el rojo
+  primary: '#7B1E2B', // vino
+  primaryPressed: '#5E1520',
+  primaryDeep: '#4A1019', // fondo de tarjetas destacadas (degradado)
+  primarySoft: '#F2E2E0',
+  onPrimary: '#FFF8EE', // crema sobre vino
+  onPrimaryMuted: 'rgba(255, 248, 238, 0.72)',
+  gold: '#B48A4A',
+  goldInk: '#8A6631', // dorado con contraste suficiente para texto pequeño
+  goldSoft: '#EFE2C8',
+  goldOnPrimary: '#E7C990', // dorado sobre vino
 
   // Superficies
-  bg: '#F6F4F1',
-  card: '#FFFFFF',
-  input: '#FFFFFF',
-  inputDisabled: '#F1EEEA',
+  bg: '#F6F1E9', // papel
+  card: '#FFFDF8',
+  input: '#FFFDF8',
+  inputDisabled: '#F0E9DE',
+  tint: '#F3E9DB', // fondo de íconos y chips sin seleccionar
 
-  // Texto
-  text: '#1F1A17',
-  muted: '#6B625C',
-  placeholder: '#9C938C',
+  // Texto (tinta)
+  text: '#2A1F1A',
+  muted: '#7A6C61',
+  placeholder: '#A89A8E',
 
   // Líneas
-  border: '#E5DFD9',
-  separator: '#EEE9E4',
+  border: '#E6DBCC',
+  separator: '#ECE3D6',
+  rule: '#D9C7A8', // línea dorada tenue (renglón del libro)
 
-  // Estado (texto oscuro sobre fondo suave → contraste AA)
-  success: '#1E7B4A',
-  successSoft: '#E4F4EA',
-  warning: '#8A5200',
-  warningSoft: '#FFF3D6',
-  danger: '#B42318',
-  dangerSoft: '#FDECEA',
-  info: '#1D4E89',
-  infoSoft: '#E6EEF8',
+  // Estado (tinta oscura sobre fondo suave → contraste AA)
+  success: '#2E6B4E',
+  successSoft: '#E3EFE6',
+  warning: '#8F5D0E',
+  warningSoft: '#F8ECD3',
+  danger: '#A3271D',
+  dangerSoft: '#F6E0DC',
+  info: '#2F5275',
+  infoSoft: '#E2EAF2',
 } as const;
 
 export type Tone = 'success' | 'warning' | 'danger' | 'info';
@@ -44,3 +52,6 @@ export const toneColors: Record<Tone, { fg: string; bg: string }> = {
   danger: { fg: colors.danger, bg: colors.dangerSoft },
   info: { fg: colors.info, bg: colors.infoSoft },
 };
+
+/** Degradado de la tarjeta destacada (con color sólido de respaldo). */
+export const heroGradient = `linear-gradient(160deg, #8A2433 0%, ${colors.primaryPressed} 55%, ${colors.primaryDeep} 100%)`;

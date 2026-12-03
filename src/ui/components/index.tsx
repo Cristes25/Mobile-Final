@@ -1,5 +1,6 @@
 /**
- * Sistema de componentes. Reciben props y dibujan; no tocan datos, red ni hardware.
+ * Sistema de componentes — estilo "libro contable".
+ * Reciben props y dibujan; no tocan datos, red ni hardware.
  * Todos los valores visuales salen de ../theme (nada de hex, fontSize o radios sueltos).
  */
 import { SymbolView } from 'expo-symbols';
@@ -21,7 +22,19 @@ import Animated, { css, cubicBezier, FadeIn, ReduceMotion } from 'react-native-r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type IconName, icons } from '../icons';
-import { colors, motion, radius, shadows, spacing, type Tone, toneColors, touchTarget, type, type TypeVariant } from '../theme';
+import {
+  colors,
+  heroGradient,
+  motion,
+  radius,
+  shadows,
+  spacing,
+  type Tone,
+  toneColors,
+  touchTarget,
+  type,
+  type TypeVariant,
+} from '../theme';
 
 // ---------- Texto e íconos ----------
 
@@ -43,24 +56,60 @@ export function Icon({ name, color = colors.text, size = 20 }: { name: IconName;
   );
 }
 
-/** Atajos con nombre para la escala tipográfica (se mantienen por compatibilidad). */
+type BadgeTone = Tone | 'brand' | 'gold' | 'neutral';
+
+const badgeColors: Record<BadgeTone, { fg: string; bg: string }> = {
+  ...toneColors,
+  brand: { fg: colors.primary, bg: colors.primarySoft },
+  gold: { fg: colors.goldInk, bg: colors.goldSoft },
+  neutral: { fg: colors.muted, bg: colors.tint },
+};
+
+/** Ícono dentro de un círculo de color suave (filas, estados vacíos, candado). */
+export function IconBadge({ name, tone = 'brand', size = 36 }: { name: IconName; tone?: BadgeTone; size?: number }) {
+  const c = badgeColors[tone];
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius.full,
+        backgroundColor: c.bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Icon name={name} color={c.fg} size={Math.round(size * 0.5)} />
+    </View>
+  );
+}
+
+/** Encabezado de sección: versalitas doradas + renglón dorado hasta el borde. */
+export function Label({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <AppText variant="overline">{children}</AppText>
+      <View style={{ flex: 1, height: 1, backgroundColor: colors.rule, opacity: 0.6 }} />
+    </View>
+  );
+}
+
 export const Title = ({ children }: { children: ReactNode }) => <AppText variant="title">{children}</AppText>;
-export const Label = ({ children }: { children: ReactNode }) => <AppText variant="overline">{children}</AppText>;
 export const Muted = ({ children }: { children: ReactNode }) => <AppText variant="footnote">{children}</AppText>;
 
 // ---------- Estructura ----------
 
 /**
- * Pantalla con scroll. Las zonas seguras las manejan el header y la barra de pestañas;
- * `topInset` solo para pantallas sin header (inicio de sesión).
+ * Pantalla con scroll sobre "papel". Las zonas seguras las manejan el header y la barra
+ * de pestañas; `topInset` solo para pantallas sin header (inicio de sesión).
  */
 export function Screen({ children, scroll = true, topInset = false }: { children: ReactNode; scroll?: boolean; topInset?: boolean }) {
   const insets = useSafeAreaInsets();
   const padding = {
     padding: spacing.lg,
-    paddingTop: topInset ? insets.top + spacing.lg : spacing.lg,
-    paddingBottom: spacing.xxxl,
-    gap: spacing.md,
+    paddingTop: topInset ? insets.top + spacing.lg : spacing.sm,
+    paddingBottom: spacing.huge,
+    gap: spacing.lg,
   };
   return (
     <KeyboardAvoidingView
@@ -139,27 +188,23 @@ function PressableScale({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled, ...accessibilityState }}
     >
-      <Animated.View style={[pressCss.base, pressed && !disabled && pressCss.pressed, style]}>
-        {children}
-      </Animated.View>
+      <Animated.View style={[pressCss.base, pressed && !disabled && pressCss.pressed, style]}>{children}</Animated.View>
     </Pressable>
   );
 }
 
-// ---------- Tarjetas y filas ----------
+// ---------- Tarjetas ----------
 
 const cardStyle: ViewStyle = {
   backgroundColor: colors.card,
   borderRadius: radius.lg,
   borderCurve: 'continuous',
-  padding: spacing.lg,
-  gap: spacing.sm,
-  borderWidth: 1,
-  borderColor: colors.border,
+  padding: spacing.xl,
+  gap: spacing.md,
   boxShadow: shadows.card,
 };
 
-/** Tarjeta. Con `onPress` se vuelve tocable (con feedback de presión). */
+/** Tarjeta sobre el papel. Con `onPress` se vuelve tocable (con feedback de presión). */
 export function Card({
   children,
   style,
@@ -170,11 +215,11 @@ export function Card({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
-  /** Resalta el borde (p. ej. algo pendiente). */
+  /** Resalta algo pendiente o con problema: filete de color a la izquierda. */
   tone?: Tone;
   accessibilityHint?: string;
 }) {
-  const s = [cardStyle, tone ? { borderColor: toneColors[tone].fg, borderWidth: 1.5 } : null, style];
+  const s = [cardStyle, tone ? { borderLeftWidth: 3, borderLeftColor: toneColors[tone].fg } : null, style];
   if (!onPress) return <View style={s}>{children}</View>;
   return (
     <PressableScale onPress={onPress} style={s} accessibilityHint={accessibilityHint}>
@@ -184,8 +229,81 @@ export function Card({
 }
 
 /**
- * Fila de lista: título a la izquierda, valor a la derecha y detalles debajo (children).
- * Se usa en bodega, ventas, recepciones y productos.
+ * Tarjeta destacada en vino con la cifra principal de la pantalla
+ * (venta del día, total a cobrar, ganancia, total a pedir).
+ */
+export function HeroCard({
+  label,
+  value,
+  caption,
+  valueTone,
+  children,
+}: {
+  label: string;
+  value: string;
+  caption?: string;
+  /** Para la ganancia: el valor se tiñe si es negativo. */
+  valueTone?: 'negative';
+  /** Pie opcional (p. ej. mini estadísticas) separado por un filete dorado. */
+  children?: ReactNode;
+}) {
+  return (
+    <View
+      style={{
+        backgroundColor: colors.primaryPressed,
+        experimental_backgroundImage: heroGradient,
+        borderRadius: radius.lg,
+        borderCurve: 'continuous',
+        padding: spacing.xxl,
+        gap: spacing.xs,
+        boxShadow: shadows.hero,
+        overflow: 'hidden',
+      }}
+    >
+      <AppText variant="overline" style={{ color: colors.goldOnPrimary }}>
+        {label}
+      </AppText>
+      <AppText
+        variant="amountHero"
+        selectable
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        style={{ color: valueTone === 'negative' ? colors.goldOnPrimary : colors.onPrimary }}
+      >
+        {value}
+      </AppText>
+      {caption ? (
+        <AppText variant="subhead" style={{ color: colors.onPrimaryMuted }}>
+          {caption}
+        </AppText>
+      ) : null}
+      {children ? (
+        <>
+          <View style={{ height: 1, backgroundColor: colors.goldOnPrimary, opacity: 0.35, marginVertical: spacing.md }} />
+          {children}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/** Mini estadística para el pie de la HeroCard. */
+export function HeroStat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flex: 1, gap: spacing.xxs }}>
+      <AppText variant="caption" style={{ color: colors.onPrimaryMuted }}>
+        {label}
+      </AppText>
+      <AppText variant="amount" selectable style={{ color: colors.onPrimary }}>
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
+/**
+ * Fila de lista: insignia a la izquierda, título, valor en serif a la derecha y
+ * detalles debajo (children). Se usa en bodega, ventas, recepciones y productos.
  */
 export function ListRow({
   title,
@@ -200,7 +318,7 @@ export function ListRow({
   title: string;
   value?: string;
   valueTone?: Tone;
-  /** Ícono o etiqueta a la izquierda del título. */
+  /** Normalmente un <IconBadge />. */
   leading?: ReactNode;
   onPress?: () => void;
   tone?: Tone;
@@ -208,20 +326,28 @@ export function ListRow({
   children?: ReactNode;
 }) {
   return (
-    <Card onPress={onPress} tone={tone} accessibilityHint={accessibilityHint}>
-      <Row>
+    <Card onPress={onPress} tone={tone} accessibilityHint={accessibilityHint} style={{ padding: spacing.lg, gap: spacing.xs }}>
+      <Row style={{ gap: spacing.md, alignItems: 'flex-start' }}>
         {leading}
-        <AppText variant="headline" style={{ flex: 1 }} numberOfLines={2}>
-          {title}
-        </AppText>
-        {value ? (
-          <AppText variant="amount" selectable style={valueTone ? { color: toneColors[valueTone].fg } : undefined}>
-            {value}
-          </AppText>
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <Row style={{ alignItems: 'baseline' }}>
+            <AppText variant="headline" style={{ flex: 1 }} numberOfLines={2}>
+              {title}
+            </AppText>
+            {value ? (
+              <AppText variant="amount" selectable style={valueTone ? { color: toneColors[valueTone].fg } : undefined}>
+                {value}
+              </AppText>
+            ) : null}
+          </Row>
+          {children}
+        </View>
+        {onPress ? (
+          <View style={{ alignSelf: 'center' }}>
+            <Icon name="chevronRight" color={colors.placeholder} size={14} />
+          </View>
         ) : null}
-        {onPress ? <Icon name="chevronRight" color={colors.placeholder} size={14} /> : null}
       </Row>
-      {children}
     </Card>
   );
 }
@@ -239,6 +365,7 @@ export function StatusText({ tone, icon, children }: { tone: Tone | 'muted'; ico
   );
 }
 
+/** Renglón del libro: etiqueta · · · · · · valor (con línea guía de puntos). */
 export function StatRow({
   label,
   value,
@@ -251,30 +378,37 @@ export function StatRow({
   tone?: Tone;
 }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, minHeight: 28 }}>
-      <AppText variant={strong ? 'headline' : 'subhead'} style={{ flexShrink: 1 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, minHeight: 28 }}>
+      <AppText variant={strong ? 'headline' : 'callout'} style={{ flexShrink: 1, color: strong ? colors.text : colors.muted }}>
         {label}
       </AppText>
-      <AppText
-        variant={strong ? 'amountLarge' : 'amount'}
-        selectable
-        style={tone ? { color: toneColors[tone].fg } : undefined}
+      <Text
+        style={[type.leader, { flex: 1, minWidth: spacing.lg }]}
+        numberOfLines={1}
+        ellipsizeMode="clip"
+        accessibilityElementsHidden
+        importantForAccessibility="no"
       >
+        {LEADER}
+      </Text>
+      <AppText variant={strong ? 'amountLarge' : 'amount'} selectable style={tone ? { color: toneColors[tone].fg } : undefined}>
         {value}
       </AppText>
     </View>
   );
 }
 
+const LEADER = '.'.repeat(160);
+
 // ---------- Botones y entradas ----------
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
-const buttonVariants: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
-  primary: { bg: colors.primary, fg: colors.onPrimary },
-  secondary: { bg: colors.primarySoft, fg: colors.primaryPressed },
-  ghost: { bg: 'transparent', fg: colors.text, border: colors.border },
-  danger: { bg: colors.danger, fg: colors.onPrimary },
+const buttonVariants: Record<ButtonVariant, { bg: string; fg: string; border?: string; shadow?: string }> = {
+  primary: { bg: colors.primary, fg: colors.onPrimary, shadow: shadows.button },
+  secondary: { bg: colors.card, fg: colors.primary, border: colors.primary },
+  ghost: { bg: 'transparent', fg: colors.primary },
+  danger: { bg: colors.danger, fg: colors.onPrimary, shadow: shadows.button },
 };
 
 export function Button({
@@ -307,18 +441,19 @@ export function Button({
         accessibilityHint={accessibilityHint}
         accessibilityState={{ busy: !!loading }}
         style={{
-          minHeight: touchTarget + 2,
+          minHeight: touchTarget + 6,
           borderRadius: radius.md,
           borderCurve: 'continuous',
           backgroundColor: v.bg,
-          borderWidth: v.border ? 1 : 0,
+          borderWidth: v.border ? 1.5 : 0,
           borderColor: v.border,
+          boxShadow: isDisabled ? undefined : v.shadow,
           paddingHorizontal: spacing.lg,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
           gap: spacing.sm,
-          opacity: isDisabled ? 0.5 : 1,
+          opacity: isDisabled ? 0.45 : 1,
         }}
       >
         {loading ? (
@@ -344,7 +479,7 @@ export function Field({
 }: TextInputProps & { label: string; error?: string | null; hint?: string }) {
   const disabled = input.editable === false;
   return (
-    <View style={{ gap: spacing.xs }}>
+    <View style={{ gap: spacing.sm }}>
       <AppText variant="overline">{label}</AppText>
       <TextInput
         placeholderTextColor={colors.placeholder}
@@ -353,16 +488,16 @@ export function Field({
         style={[
           type.input,
           {
-            minHeight: touchTarget + 4,
+            minHeight: touchTarget + 6,
             borderWidth: 1,
             borderColor: error ? colors.danger : colors.border,
             borderRadius: radius.md,
             borderCurve: 'continuous',
-            paddingHorizontal: spacing.md,
+            paddingHorizontal: spacing.lg,
             backgroundColor: disabled ? colors.inputDisabled : colors.input,
             color: disabled ? colors.muted : colors.text,
           },
-          input.multiline ? { minHeight: 88, paddingTop: spacing.md, textAlignVertical: 'top' } : null,
+          input.multiline ? { minHeight: 96, paddingTop: spacing.md, textAlignVertical: 'top' } : null,
         ]}
       />
       {error ? (
@@ -401,19 +536,20 @@ export function Chips<T extends string>({
               minHeight: touchTarget - 4,
               justifyContent: 'center',
               paddingVertical: spacing.sm,
-              paddingHorizontal: spacing.md,
+              paddingHorizontal: spacing.lg,
               borderRadius: radius.md,
               borderCurve: 'continuous',
               borderWidth: 1,
               borderColor: selected ? colors.primary : colors.border,
               backgroundColor: selected ? colors.primary : colors.card,
+              boxShadow: selected ? shadows.button : undefined,
             }}
           >
             <AppText variant="chip" style={{ color: selected ? colors.onPrimary : colors.text }}>
               {o.label}
             </AppText>
             {o.badge ? (
-              <AppText variant="caption" style={{ color: selected ? colors.primarySoft : colors.muted }}>
+              <AppText variant="caption" style={{ color: selected ? colors.onPrimaryMuted : colors.muted }}>
                 {o.badge}
               </AppText>
             ) : null}
@@ -440,12 +576,15 @@ export function Banner({ tone, children }: { tone: Tone; children: ReactNode }) 
       accessibilityRole="alert"
       style={{
         flexDirection: 'row',
-        gap: spacing.sm,
+        gap: spacing.md,
         alignItems: 'flex-start',
-        padding: spacing.md,
+        paddingVertical: spacing.md,
+        paddingHorizontal: spacing.lg,
         borderRadius: radius.md,
         borderCurve: 'continuous',
         backgroundColor: t.bg,
+        borderLeftWidth: 3,
+        borderLeftColor: t.fg,
       }}
     >
       <Icon name={TONE_ICON[tone]} color={t.fg} size={18} />
@@ -458,7 +597,7 @@ export function Banner({ tone, children }: { tone: Tone; children: ReactNode }) 
 
 export function LoadingView({ message = 'Cargando…' }: { message?: string }) {
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl, gap: spacing.md, backgroundColor: colors.bg }}>
       <ActivityIndicator size="large" color={colors.primary} />
       <AppText variant="subhead">{message}</AppText>
     </View>
@@ -467,8 +606,8 @@ export function LoadingView({ message = 'Cargando…' }: { message?: string }) {
 
 export function ErrorView({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <View style={{ alignItems: 'center', padding: spacing.xl, gap: spacing.md }}>
-      <Icon name="danger" color={colors.danger} size={40} />
+    <View style={{ alignItems: 'center', padding: spacing.xxl, gap: spacing.md }}>
+      <IconBadge name="danger" tone="danger" size={56} />
       <AppText variant="title" style={{ color: colors.danger }}>
         Algo salió mal
       </AppText>
@@ -482,9 +621,9 @@ export function ErrorView({ message, onRetry }: { message: string; onRetry?: () 
 
 export function EmptyView({ title, message, icon = 'info', action }: { title: string; message: string; icon?: IconName; action?: ReactNode }) {
   return (
-    <Card style={{ alignItems: 'center', paddingVertical: spacing.xl }}>
-      <Icon name={icon} color={colors.placeholder} size={32} />
-      <AppText variant="headline" style={{ textAlign: 'center' }}>
+    <Card style={{ alignItems: 'center', paddingVertical: spacing.xxxl }}>
+      <IconBadge name={icon} tone="gold" size={56} />
+      <AppText variant="title" style={{ textAlign: 'center' }}>
         {title}
       </AppText>
       <AppText variant="subhead" style={{ textAlign: 'center' }}>

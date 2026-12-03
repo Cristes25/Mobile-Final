@@ -1,14 +1,17 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { formatCordobas, formatPounds } from '../../domain/money';
+import { capitalize, formatCordobas, formatLongDate, formatPounds, formatTime } from '../../domain/money';
 import type { PaymentMethod } from '../../domain/types';
 import type { VentasStackParams } from '../../navigation/types';
 import { useSaleFormViewModel, useSalesViewModel } from '../../viewmodels/useSalesViewModel';
-import { AppText, Banner, Button, Card, Chips, EmptyView, Field, Label, ListRow, Row, Screen } from '../components';
+import { AppText, Banner, Button, Chips, EmptyView, Field, HeroCard, HeroStat, IconBadge, Label, ListRow, Row, Screen } from '../components';
+import type { IconName } from '../icons';
 import { StateView } from '../components/StateView';
 import { spacing } from '../theme';
 
 const METHOD_LABEL: Record<PaymentMethod, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', credito: 'Crédito' };
+
+const METHOD_ICON: Record<PaymentMethod, IconName> = { efectivo: 'sale', transferencia: 'sync', credito: 'pending' };
 
 const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'efectivo', label: 'Efectivo' },
@@ -22,28 +25,34 @@ export function SalesScreen({ navigation }: ListProps) {
   const vm = useSalesViewModel();
   return (
     <Screen>
-      <AppText variant="subhead">{vm.today}</AppText>
+      <AppText variant="subhead">{capitalize(formatLongDate(vm.today))}</AppText>
       <Button title="Nueva venta" icon="add" onPress={() => navigation.navigate('SaleForm')} />
       <StateView state={vm.state} onRetry={vm.reload}>
         {(d) => (
           <>
-            <Card style={{ gap: spacing.xs }}>
-              <Label>Total vendido hoy</Label>
-              <AppText variant="amountHero" selectable>
-                {formatCordobas(d.totalCents)}
-              </AppText>
-              <AppText variant="subhead">
-                En efectivo {formatCordobas(d.cashCents)} · {formatPounds(d.soldLb)}
-              </AppText>
-            </Card>
+            <HeroCard
+              label="Total vendido hoy"
+              value={formatCordobas(d.totalCents)}
+              caption={`${d.sales.length} venta${d.sales.length === 1 ? '' : 's'} · ${formatPounds(d.soldLb)}`}
+            >
+              <Row style={{ gap: spacing.lg }}>
+                <HeroStat label="En efectivo" value={formatCordobas(d.cashCents)} />
+                <HeroStat label="Otras formas" value={formatCordobas(d.totalCents - d.cashCents)} />
+              </Row>
+            </HeroCard>
             {d.sales.length === 0 ? (
               <EmptyView icon="sale" title="Sin ventas hoy" message="Cada venta que anotes aquí se suma sola al cierre del día." />
             ) : (
               d.sales.map((s) => (
-                <ListRow key={s.id} title={s.productName} value={formatCordobas(s.totalCents)}>
+                <ListRow
+                  key={s.id}
+                  title={s.productName}
+                  value={formatCordobas(s.totalCents)}
+                  leading={<IconBadge name={METHOD_ICON[s.paymentMethod]} tone={s.paymentMethod === 'credito' ? 'warning' : 'brand'} />}
+                >
                   <AppText variant="footnote">
                     {formatPounds(s.pounds)} × {formatCordobas(s.unitPriceCents)} · {METHOD_LABEL[s.paymentMethod]} ·{' '}
-                    {new Date(s.createdAt).toLocaleTimeString()} · {s.recordedBy}
+                    {formatTime(s.createdAt)} · {s.recordedBy}
                   </AppText>
                 </ListRow>
               ))
@@ -95,12 +104,11 @@ export function SaleFormScreen({ navigation }: FormProps) {
               <Label>Forma de pago</Label>
               <Chips options={METHODS} value={vm.fields.method} onChange={vm.set.setMethod} />
 
-              <Card style={{ gap: spacing.xs }}>
-                <Label>Total a cobrar</Label>
-                <AppText variant="amountHero" selectable>
-                  {vm.totalCents === null ? '—' : formatCordobas(vm.totalCents)}
-                </AppText>
-              </Card>
+              <HeroCard
+                label="Total a cobrar"
+                value={vm.totalCents === null ? 'C$ —' : formatCordobas(vm.totalCents)}
+                caption={vm.totalCents === null ? 'Elige el corte y escribe las libras' : `${vm.fields.pounds} lb × C$ ${vm.fields.price}`}
+              />
 
               {vm.submit.status === 'error' ? <Banner tone="danger">{vm.submit.message}</Banner> : null}
               {vm.submit.status === 'saved' ? <Banner tone="success">{vm.submit.message}</Banner> : null}

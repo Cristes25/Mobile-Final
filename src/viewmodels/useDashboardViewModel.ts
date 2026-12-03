@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import { computeColdRoomStock, computeDailySummary } from '../domain/calculations';
-import { businessDateOf } from '../domain/money';
+import { businessDateOf, greetingFor } from '../domain/money';
 import { getStorageProtection } from '../data/db/database';
 import * as repo from '../data/repositories/localRepository';
 import { useOwnerLock } from './OwnerLockProvider';
@@ -41,6 +41,7 @@ export function useDashboardViewModel() {
     state,
     reload,
     today,
+    greeting: greetingFor(),
     session,
     sync,
     syncNow,

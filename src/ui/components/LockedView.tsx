@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-import { colors, spacing } from '../theme';
+import { colors, radius, spacing } from '../theme';
 import { AppText, Banner, Button, Icon, Screen } from './index';
 
 /** Pantalla de candado para información del dueño (costos y ganancias). */
@@ -17,8 +17,24 @@ export function LockedView({
 }) {
   return (
     <Screen scroll={false}>
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing.md }}>
-        <Icon name="lock" color={colors.primary} size={56} />
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing.lg, paddingHorizontal: spacing.lg }}>
+        {/* Sello: candado dentro de un doble anillo dorado */}
+        <View style={{ padding: spacing.sm, borderRadius: radius.full, borderWidth: 1, borderColor: colors.rule }}>
+          <View
+            style={{
+              width: 88,
+              height: 88,
+              borderRadius: radius.full,
+              borderWidth: 1.5,
+              borderColor: colors.gold,
+              backgroundColor: colors.card,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="lock" color={colors.primary} size={38} />
+          </View>
+        </View>
         <AppText variant="title" style={{ textAlign: 'center' }}>
           {title}
         </AppText>

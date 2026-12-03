@@ -35,7 +35,7 @@ import { OrderScreen } from '../ui/screens/PedidoScreen';
 import { ProductFormScreen, ProductsScreen } from '../ui/screens/ProductosScreens';
 import { ReceptionFormScreen, ReceptionsScreen } from '../ui/screens/RecepcionScreens';
 import { SaleFormScreen, SalesScreen } from '../ui/screens/VentasScreens';
-import { colors } from '../ui/theme';
+import { colors, fonts, type } from '../ui/theme';
 import type {
   BodegaStackParams,
   CierreStackParams,
@@ -57,7 +57,8 @@ const CierreStack = createNativeStackNavigator<CierreStackParams>();
 /** Header nativo, con el fondo de la app y sin línea divisoria. */
 const stackOptions = {
   headerTintColor: colors.primary,
-  headerTitleStyle: { color: colors.text },
+  headerTitleStyle: { color: colors.text, fontFamily: fonts.serifBold },
+  headerLargeTitleStyle: { color: colors.text, fontFamily: fonts.serifBold },
   headerStyle: { backgroundColor: colors.bg },
   headerShadowVisible: false,
   headerLargeTitleShadowVisible: false,
@@ -151,7 +152,8 @@ function MainTabs({ role, localOnly }: { role: Role; localOnly: boolean }) {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
         tabBarIcon: ({ color }) => <Icon name={TAB_ICONS[route.name]} color={color as string} size={22} />,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.separator },
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.rule },
+        tabBarLabelStyle: type.tabLabel,
         // Cada pestaña tiene su propio stack nativo con header.
         headerShown: false,
         // Las pestañas son pares: cambiar entre ellas NO se anima.

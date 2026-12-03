@@ -1,4 +1,4 @@
-/** Escala de 4 puntos. 12 se repite mucho en formularios, por eso es un paso con nombre (md). */
+/** Escala de 4 puntos (12 y 20 se repiten mucho, por eso son pasos con nombre). */
 export const spacing = {
   /** Solo para título + subtítulo pegados. */
   xxs: 2,
@@ -6,9 +6,10 @@ export const spacing = {
   sm: 8,
   md: 12,
   lg: 16, // borde de pantalla
-  xl: 24,
-  xxl: 32,
-  xxxl: 48,
+  xl: 20, // relleno de tarjetas
+  xxl: 24,
+  xxxl: 32,
+  huge: 48,
 } as const;
 
 /** Área táctil mínima (HIG 44pt / Material 48dp). */

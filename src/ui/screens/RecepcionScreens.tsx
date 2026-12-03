@@ -1,9 +1,9 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { formatPounds } from '../../domain/money';
+import { formatPounds, formatTime } from '../../domain/money';
 import type { RecibirStackParams } from '../../navigation/types';
 import { useReceptionFormViewModel, useReceptionsViewModel } from '../../viewmodels/useReceptionsViewModel';
-import { AppText, Banner, Button, Card, EmptyView, Field, Icon, Label, ListRow, Screen, StatRow, StatusText } from '../components';
+import { AppText, Banner, Button, Card, EmptyView, Field, Icon, Label, ListRow, Screen, StatRow, StatusText, IconBadge } from '../components';
 import { StateView } from '../components/StateView';
 import { colors } from '../theme';
 
@@ -14,7 +14,7 @@ export function ReceptionsScreen({ navigation }: ListProps) {
   const vm = useReceptionsViewModel();
   return (
     <Screen>
-      <AppText variant="subhead">{vm.today} · Confirma cuántas libras te llegaron de verdad al mostrador.</AppText>
+      <AppText variant="subhead">Pesa la carne que te llega de bodega y confirma las libras.</AppText>
       <StateView state={vm.state} onRetry={vm.reload}>
         {(d) => (
           <>
@@ -28,12 +28,12 @@ export function ReceptionsScreen({ navigation }: ListProps) {
                   title={l.productName}
                   value={formatPounds(l.movement.pounds)}
                   tone="warning"
-                  leading={<Icon name="pending" color={colors.warning} size={18} />}
+                  leading={<IconBadge name="pending" tone="warning" />}
                   onPress={() => navigation.navigate('ReceptionForm', { movementId: l.movement.id })}
                   accessibilityHint="Confirmar lo recibido"
                 >
                   <AppText variant="footnote">
-                    Bajó {l.movement.recordedBy} · {l.movement.coldRoom} · {new Date(l.movement.createdAt).toLocaleTimeString()}
+                    Bajó {l.movement.recordedBy} · {l.movement.coldRoom} · {formatTime(l.movement.createdAt)}
                   </AppText>
                   <StatusText tone="warning" icon="receive">
                     Toca para pesar y confirmar
@@ -52,9 +52,7 @@ export function ReceptionsScreen({ navigation }: ListProps) {
                     title={l.productName}
                     value={formatPounds(l.reception?.receivedLb ?? 0)}
                     valueTone={l.differenceLb ? 'warning' : 'success'}
-                    leading={
-                      <Icon name={l.differenceLb ? 'warning' : 'success'} color={l.differenceLb ? colors.warning : colors.success} size={18} />
-                    }
+                    leading={<IconBadge name={l.differenceLb ? 'warning' : 'success'} tone={l.differenceLb ? 'warning' : 'success'} />}
                   >
                     <AppText variant="footnote">
                       Bodega anotó {formatPounds(l.movement.pounds)}

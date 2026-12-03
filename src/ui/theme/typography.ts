@@ -1,35 +1,47 @@
 import type { TextStyle } from 'react-native';
 
 import { colors } from './colors';
+import { fonts } from './fonts';
+
+const tabular: TextStyle['fontVariant'] = ['tabular-nums'];
 
 /**
- * Escala tipográfica (basada en los estilos de texto de Apple).
- * Las pantallas NUNCA usan fontSize directo: <AppText variant="headline">.
+ * Escala tipográfica. Serif (Fraunces) para títulos y cifras; Inter para la interfaz.
+ * Las pantallas NUNCA usan fontSize/fontFamily directo: <AppText variant="headline">.
  */
 export const type = {
-  largeTitle: { fontSize: 34, fontWeight: '800', color: colors.text },
-  title: { fontSize: 22, fontWeight: '700', color: colors.text },
-  headline: { fontSize: 17, fontWeight: '600', color: colors.text },
-  body: { fontSize: 17, fontWeight: '400', color: colors.text },
-  callout: { fontSize: 16, fontWeight: '400', color: colors.text },
-  subhead: { fontSize: 15, fontWeight: '400', color: colors.muted },
-  footnote: { fontSize: 13, fontWeight: '400', color: colors.muted },
-  /** Estado o aviso: mismo tamaño que footnote/subhead pero con peso para que se note. */
-  footnoteStrong: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  subheadStrong: { fontSize: 15, fontWeight: '600', color: colors.muted },
-  caption: { fontSize: 12, fontWeight: '400', color: colors.muted },
-  /** Texto de chips de selección. */
-  chip: { fontSize: 15, fontWeight: '600', color: colors.text },
-  /** Encabezado de sección: MAYÚSCULAS pequeñas. */
-  overline: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
-  /** Montos y libras: alineados en columna. */
-  amount: { fontSize: 17, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
-  amountLarge: { fontSize: 22, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
-  /** La cifra principal de una pantalla (venta del día). */
-  amountHero: { fontSize: 40, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+  // Serif — títulos y cifras
+  largeTitle: { fontFamily: fonts.serifBold, fontSize: 34, lineHeight: 40, color: colors.text, letterSpacing: -0.4 },
+  title: { fontFamily: fonts.serifBold, fontSize: 24, lineHeight: 30, color: colors.text, letterSpacing: -0.2 },
+  amountHero: { fontFamily: fonts.serifBold, fontSize: 44, lineHeight: 52, color: colors.text, fontVariant: tabular, letterSpacing: -0.8 },
+  amountLarge: { fontFamily: fonts.serifBold, fontSize: 24, lineHeight: 30, color: colors.text, fontVariant: tabular },
+  amount: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 24, color: colors.text, fontVariant: tabular },
+
+  // Sans — interfaz
+  headline: { fontFamily: fonts.sansSemibold, fontSize: 16, lineHeight: 22, color: colors.text },
+  body: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 22, color: colors.text },
+  callout: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 21, color: colors.text },
+  subhead: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.muted },
+  subheadStrong: { fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 20, color: colors.muted },
+  footnote: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.muted },
+  footnoteStrong: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 18, color: colors.muted },
+  caption: { fontFamily: fonts.sansMedium, fontSize: 12, lineHeight: 16, color: colors.muted },
+  /** Encabezado de sección: versalitas espaciadas en dorado. */
+  overline: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 11,
+    lineHeight: 14,
+    color: colors.goldInk,
+    textTransform: 'uppercase',
+    letterSpacing: 1.4,
+  },
+  tabLabel: { fontFamily: fonts.sansSemibold, fontSize: 11, letterSpacing: 0.2 },
+  chip: { fontFamily: fonts.sansSemibold, fontSize: 15, lineHeight: 20, color: colors.text },
+  button: { fontFamily: fonts.sansSemibold, fontSize: 16, lineHeight: 20, letterSpacing: 0.2 },
   /** Texto dentro de los campos de entrada (números grandes y fáciles de leer). */
-  input: { fontSize: 20, fontWeight: '500', color: colors.text, fontVariant: ['tabular-nums'] },
-  button: { fontSize: 17, fontWeight: '700' },
+  input: { fontFamily: fonts.sansMedium, fontSize: 19, color: colors.text, fontVariant: tabular },
+  /** Línea guía de puntos entre etiqueta y valor (renglón del libro). */
+  leader: { fontFamily: fonts.sans, fontSize: 14, color: colors.rule, letterSpacing: 2 },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypeVariant = keyof typeof type;

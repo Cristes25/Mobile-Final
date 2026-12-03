@@ -1,10 +1,10 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TextInput, View } from 'react-native';
 
-import { formatCordobas, formatPounds } from '../../domain/money';
+import { formatCordobas, formatPounds, formatShortDate } from '../../domain/money';
 import type { PedidoStackParams } from '../../navigation/types';
 import { useOrderViewModel } from '../../viewmodels/useOrderViewModel';
-import { AppText, Banner, Button, Card, Divider, EmptyView, Field, Label, Row, Screen } from '../components';
+import { AppText, Banner, Button, Card, Divider, EmptyView, Field, HeroCard, IconBadge, Label, ListRow, Row, Screen } from '../components';
 import { LockedView } from '../components/LockedView';
 import { StateView } from '../components/StateView';
 import { colors, radius, spacing, touchTarget, type } from '../theme';
@@ -30,7 +30,6 @@ export function OrderScreen({ navigation }: Props) {
 
   return (
     <Screen>
-      <Button title="Productos y precios" icon="product" variant="ghost" onPress={() => navigation.navigate('Products')} />
       <StateView state={vm.state} onRetry={vm.reload}>
         {() =>
           !vm.suggestion || vm.lines.length === 0 ? (
@@ -39,8 +38,8 @@ export function OrderScreen({ navigation }: Props) {
             <>
               <Card>
                 <AppText variant="subhead">
-                  Promedio de venta del {vm.suggestion.fromDate} al {vm.suggestion.toDate} ({vm.suggestion.settings.lookbackDays}{' '}
-                  días), menos lo que queda en el cuarto frío.
+                  Promedio de venta del {formatShortDate(vm.suggestion.fromDate)} al {formatShortDate(vm.suggestion.toDate)} (
+                  {vm.suggestion.settings.lookbackDays} días), menos lo que queda en el cuarto frío.
                 </AppText>
                 {vm.suggestion.daysWithData < 3 ? (
                   <Banner tone="info">
@@ -50,7 +49,7 @@ export function OrderScreen({ navigation }: Props) {
                 <Row style={{ alignItems: 'flex-end' }}>
                   <View style={{ flex: 1 }}>
                     <Field
-                      label="El pedido debe durar (días)"
+                      label="Días que debe durar"
                       value={vm.coverDays}
                       onChangeText={vm.setCoverDays}
                       keyboardType="number-pad"
@@ -110,13 +109,14 @@ export function OrderScreen({ navigation }: Props) {
                 ))}
               </Card>
 
+              <HeroCard
+                label="Total a pedir"
+                value={formatPounds(vm.totalLb)}
+                caption={`Costo estimado ${formatCordobas(vm.totalCostCents)}`}
+              />
+
               <Card>
-                <Label>Total a pedir</Label>
-                <AppText variant="amountHero" selectable>
-                  {formatPounds(vm.totalLb)}
-                </AppText>
-                <AppText variant="subhead">Costo estimado {formatCordobas(vm.totalCostCents)}</AppText>
-                <Divider />
+                <Label>Enviar al matadero</Label>
                 <Field
                   label="Nota de entrega (opcional)"
                   value={vm.deliveryNote}
@@ -133,6 +133,15 @@ export function OrderScreen({ navigation }: Props) {
           )
         }
       </StateView>
+
+      <ListRow
+        title="Productos y precios"
+        leading={<IconBadge name="product" tone="gold" />}
+        onPress={() => navigation.navigate('Products')}
+        accessibilityHint="Editar cortes, costos y precios"
+      >
+        <AppText variant="footnote">Cortes, costo y precio por libra</AppText>
+      </ListRow>
     </Screen>
   );
 }

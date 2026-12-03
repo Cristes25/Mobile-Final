@@ -84,8 +84,20 @@ Cada dependencia de ejecución tiene su `[DEPENDENCY RFC]`. Las del template de 
 - **Alternativas:** `Animated` de React Native (no corre en el hilo de UI para todo; el skill
   `expo-animation` lo descarta).
 
+## [DEPENDENCY RFC] expo-font + @expo-google-fonts/fraunces + @expo-google-fonts/inter
+- **Propósito:** identidad visual "libro contable": Fraunces (serif) para cifras y títulos, Inter
+  para la interfaz. Solo se importan los 6 pesos usados (`src/ui/theme/fonts.ts`).
+- **Permisos:** ninguno. Las fuentes van **empaquetadas** en la app: no se descargan de Google en
+  tiempo de ejecución (sin red, sin rastreo). Licencia SIL Open Font License 1.1.
+- **Riesgo:** +≈1.2 MB de assets. Si la carga falla, la app sigue con las fuentes del sistema.
+
 ## Dependencias de desarrollo
 `jest`, `jest-expo`, `@types/jest`, `@types/node` (solo para las pruebas que usan WebCrypto de Node), `typescript`: no se incluyen en el binario.
+
+`react-native-web`, `react-dom`, `@expo/metro-runtime`: solo para la **vista previa de diseño** en
+navegador (`preview/README.md`). Con `PREVIEW=1` Metro reemplaza los ViewModels por datos de
+ejemplo; sin esa variable no cambia nada. Verificado: los datos de ejemplo no aparecen en el
+bundle de Android/iOS.
 
 ## Servidor (`server/`)
 **Cero dependencias**: solo módulos nativos de Node (`node:http`, `node:crypto`, `node:fs`, `node:test`).

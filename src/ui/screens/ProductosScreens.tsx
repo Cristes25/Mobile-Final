@@ -5,10 +5,11 @@ import { formatCordobas } from '../../domain/money';
 import type { Species } from '../../domain/types';
 import type { PedidoStackParams } from '../../navigation/types';
 import { useProductFormViewModel, useProductsViewModel } from '../../viewmodels/useProductsViewModel';
-import { AppText, Banner, Button, Card, EmptyView, Field, ListRow, Row, Screen, StatusText } from '../components';
+import { AppText, Banner, Button, Card, EmptyView, Field, IconBadge, ListRow, Row, Screen, StatusText } from '../components';
 import { StateView } from '../components/StateView';
 
 const SPECIES_LABEL: Record<Species, string> = { res: 'Res', cerdo: 'Cerdo', pollo: 'Pollo', otro: 'Otro' };
+const SPECIES_TONE: Record<Species, 'brand' | 'gold' | 'warning' | 'neutral'> = { res: 'brand', cerdo: 'gold', pollo: 'warning', otro: 'neutral' };
 
 const SPECIES: { value: Species; label: string }[] = [
   { value: 'res', label: 'Res' },
@@ -42,6 +43,7 @@ export function ProductsScreen({ navigation }: ListProps) {
                   title={p.name}
                   value={missingPrice ? undefined : `${formatCordobas(p.pricePerLbCents)}/lb`}
                   tone={missingPrice ? 'danger' : undefined}
+                  leading={<IconBadge name="product" tone={!p.active ? 'neutral' : SPECIES_TONE[p.species]} />}
                   onPress={() => navigation.navigate('ProductForm', { id: p.id })}
                   accessibilityHint="Editar costo y precio"
                 >

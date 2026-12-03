@@ -1,31 +1,39 @@
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useLayoutEffect } from 'react';
 import { View } from 'react-native';
 
-import { formatCordobas, formatPounds } from '../../domain/money';
+import { capitalize, formatCordobas, formatLongDate, formatPounds, formatTime } from '../../domain/money';
 import { useSession } from '../../viewmodels/SessionProvider';
+import type { InicioStackParams } from '../../navigation/types';
 import { useDashboardViewModel } from '../../viewmodels/useDashboardViewModel';
-import { AppText, Banner, Button, Card, Divider, Icon, Label, Row, Screen, StatRow, StatusText } from '../components';
+import { AppText, Banner, Button, Card, Divider, HeroCard, HeroStat, Icon, IconBadge, Label, Row, Screen, StatRow, StatusText } from '../components';
 import { StateView } from '../components/StateView';
 import type { IconName } from '../icons';
 import { colors, spacing, type Tone, toneColors } from '../theme';
 
 const ROLE_LABEL = { dueno: 'Dueño', bodega: 'Bodega', caja: 'Caja' } as const;
 
+
 type SyncStatus = ReturnType<typeof useDashboardViewModel>['sync'];
 
-export function DashboardScreen() {
+type Props = NativeStackScreenProps<InicioStackParams, 'Dashboard'>;
+
+export function DashboardScreen({ navigation }: Props) {
   const vm = useDashboardViewModel();
   const { logout } = useSession();
+  const title = `${vm.greeting}, ${vm.session.username}`;
+  useLayoutEffect(() => {
+    navigation.setOptions({ title });
+  }, [navigation, title]);
 
   return (
     <Screen>
-      <Row>
-        <Icon name="store" color={colors.muted} size={16} />
-        <AppText variant="subhead" style={{ flex: 1 }}>
-          {vm.session.username} · {ROLE_LABEL[vm.session.role]}
+      <View>
+        <AppText variant="subhead">
+          {capitalize(formatLongDate(vm.today))} · {ROLE_LABEL[vm.session.role]}
           {vm.session.localOnly ? ' · solo este teléfono' : ''}
         </AppText>
-        <AppText variant="subhead">{vm.today}</AppText>
-      </Row>
+      </View>
 
       <StateView state={vm.state} onRetry={vm.reload}>
         {(d) => (
@@ -41,34 +49,29 @@ export function DashboardScreen() {
             ) : null}
 
             {/* Cifra principal: lo primero que se mira al abrir la app. */}
-            <Card style={{ gap: spacing.xs }}>
-              {vm.canSeeMoney ? (
-                <>
-                  <Label>Venta de hoy</Label>
-                  <AppText variant="amountHero" selectable>
-                    {formatCordobas(d.summary.salesCents)}
-                  </AppText>
-                  <AppText variant="subhead">
-                    {d.summary.saleCount} venta{d.summary.saleCount === 1 ? '' : 's'} · {formatPounds(d.summary.soldLb)}
-                  </AppText>
-                </>
-              ) : (
-                <>
-                  <Label>Descargado hoy</Label>
-                  <AppText variant="amountHero" selectable>
-                    {formatPounds(d.summary.unloadedLb)}
-                  </AppText>
-                  <AppText variant="subhead">Caja confirmó {formatPounds(d.summary.receivedLb)}</AppText>
-                </>
-              )}
-            </Card>
-
             {vm.canSeeMoney ? (
+              <HeroCard
+                label="Venta de hoy"
+                value={formatCordobas(d.summary.salesCents)}
+                caption={`${d.summary.saleCount} venta${d.summary.saleCount === 1 ? '' : 's'} · ${formatPounds(d.summary.soldLb)}`}
+              >
+                <Row style={{ gap: spacing.lg }}>
+                  <HeroStat label="Efectivo" value={formatCordobas(d.summary.salesByMethod.efectivo)} />
+                  <HeroStat label="Transferencia" value={formatCordobas(d.summary.salesByMethod.transferencia)} />
+                </Row>
+              </HeroCard>
+            ) : (
+              <HeroCard
+                label="Descargado hoy"
+                value={formatPounds(d.summary.unloadedLb)}
+                caption={`Caja confirmó ${formatPounds(d.summary.receivedLb)}`}
+              />
+            )}
+
+            {vm.canSeeMoney && d.summary.salesByMethod.credito > 0 ? (
               <Card>
-                <Label>Forma de pago</Label>
-                <StatRow label="Efectivo" value={formatCordobas(d.summary.salesByMethod.efectivo)} />
-                <StatRow label="Transferencia" value={formatCordobas(d.summary.salesByMethod.transferencia)} />
-                <StatRow label="Crédito (fiado)" value={formatCordobas(d.summary.salesByMethod.credito)} />
+                <Label>Fiado</Label>
+                <StatRow label="Crédito por cobrar hoy" value={formatCordobas(d.summary.salesByMethod.credito)} tone="warning" />
               </Card>
             ) : null}
 
@@ -88,9 +91,12 @@ export function DashboardScreen() {
                   </>
                 ) : (
                   <>
-                    <StatusText tone="muted" icon="lock">
-                      Protegido con huella, rostro o PIN del teléfono.
-                    </StatusText>
+                    <Row style={{ gap: spacing.md }}>
+                      <IconBadge name="lock" tone="gold" />
+                      <AppText variant="subhead" style={{ flex: 1 }}>
+                        Protegido con huella, rostro o el PIN del teléfono.
+                      </AppText>
+                    </Row>
                     {vm.unlockError ? <Banner tone="danger">{vm.unlockError}</Banner> : null}
                     <Button title="Ver ganancia" icon="unlock" variant="secondary" onPress={() => void vm.unlockProfit()} />
                   </>
@@ -166,8 +172,8 @@ function SyncCard({ status, onSync, onRelogin }: { status: SyncStatus; onSync: (
   return (
     <Card>
       <Label>Sincronización</Label>
-      <Row>
-        <Icon name={ui.icon} color={toneColors[ui.tone].fg} size={18} />
+      <Row style={{ gap: spacing.md }}>
+        <IconBadge name={ui.icon} tone={ui.tone} size={32} />
         <AppText variant="headline" style={{ flex: 1, color: toneColors[ui.tone].fg }}>
           {ui.label}
         </AppText>
@@ -175,7 +181,7 @@ function SyncCard({ status, onSync, onRelogin }: { status: SyncStatus; onSync: (
           {status.pending} pendiente{status.pending === 1 ? '' : 's'}
         </AppText>
       </Row>
-      {status.lastSyncAt ? <AppText variant="footnote">Última: {new Date(status.lastSyncAt).toLocaleTimeString()}</AppText> : null}
+      {status.lastSyncAt ? <AppText variant="footnote">Última sincronización: {formatTime(status.lastSyncAt)}</AppText> : null}
       {status.message ? (
         <AppText variant="footnote" selectable>
           {status.message}
