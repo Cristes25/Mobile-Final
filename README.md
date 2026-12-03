@@ -58,6 +58,17 @@ npx expo run:android
 ```
 La primera vez tarda varios minutos. Mantén el proyecto fuera de OneDrive y en una ruta corta (por ejemplo `C:\dev\Mobile-Final`).
 
+### Opción 3: APK en un teléfono Android (sin Android Studio)
+EAS compila la app en la nube con las dos capas de cifrado (SQLCipher incluido) y da un enlace/QR
+para instalar el `.apk`. Usa minutos del plan gratuito de EAS; la cola puede tardar, hazlo con días de anticipación.
+```bash
+npx eas-cli@latest login
+```
+```bash
+npx eas-cli@latest build -p android --profile preview
+```
+En el teléfono: abrir el enlace, descargar el APK y permitir "instalar apps desconocidas".
+
 ### Con servidor (varios teléfonos)
 1. En otra terminal, levantar la carpeta `server/` (ver `server/README.md`) y crear usuarios.
 2. Crear `.env.local` con la URL del servidor (no es secreta):
